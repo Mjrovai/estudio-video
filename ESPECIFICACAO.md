@@ -1,0 +1,162 @@
+# Estúdio de vídeo para Mac — especificação (rascunho 1)
+
+App de uso pessoal do Marcelo Rovai para criar vídeos do zero (roteiro → narração → imagens → som →
+legendas → exportação → YouTube) e editá-los numa linha do tempo, com os assistentes de IA que ele
+escolher, locais ou por API. Nome provisório: **Estúdio**.
+
+## 1. Objetivo
+
+Fazer, dentro de um único app, um vídeo como os da série "Da Terra à Lua" e "Apollo 11", e poder
+ajustar qualquer detalhe com o mouse: cortes, volumes, transições, legendas, títulos e PIP. Hoje isso
+é feito com scripts soltos, e cada ajuste exige pedir e esperar uma nova montagem.
+
+Fora do escopo, por enquanto: uso por outras pessoas, colaboração, nuvem, venda na App Store.
+
+## 2. Assistentes de IA
+
+Um único painel de configuração lista os provedores. Cada tarefa do app pode usar um provedor
+diferente.
+
+| Provedor | Onde roda | Como fala com o app |
+|---|---|---|
+| Splash | local, `127.0.0.1:8085` | API compatível com OpenAI (`/v1/chat/completions`); modelos com visão |
+| Ollama | local, `127.0.0.1:11434` | API compatível com OpenAI (`/v1`) ou API própria |
+| DeepSeek | API | compatível com OpenAI (`api.deepseek.com`) |
+| Claude | API | API da Anthropic |
+| Outros | local ou API | qualquer servidor compatível com OpenAI, informando endereço e modelo |
+
+- **Tarefas e provedor padrão de cada uma:** escrever e revisar roteiro, sugerir cenas, traduzir
+  legendas, escrever título e descrição do YouTube, descrever imagens (modelos com visão).
+- **Modo só local:** um botão que impede qualquer chamada para fora do Mac (só Splash, Ollama e
+  modelos locais de voz e transcrição).
+- **Chaves de API** guardadas no Keychain do macOS, nunca no arquivo do projeto.
+- **Registro do que cada assistente fez** (tarefa, provedor, modelo, data). Os créditos finais e a
+  linha "gerado por … sob a direção de Marcelo Rovai" saem desse registro, com o nome do modelo que
+  de fato trabalhou.
+- Voz e transcrição continuam locais: OmniVoice (voz clonada) e Whisper.
+
+## 3. Fluxo de trabalho
+
+1. **Roteiro.** Cenas com falas (Rovai, MJRoBot ou outra personagem) e notas de imagem. O assistente
+   escolhido ajuda a escrever; o texto final é sempre do Marcelo.
+2. **Narração.** Gera várias tomadas por frase com a voz clonada; o Whisper marca palavras trocadas;
+   o Marcelo ouve e escolhe. Tratamento de voz igual ao do skill `video-voices` (ganho único por
+   voz, sem normalizar frase por frase).
+3. **Imagens.** Para cada frase, o que aparece: simulador gravado, foto com movimento, gravura,
+   clipe real, robô 3D, lousa, imagem gerada. Cada item fica preso a uma palavra da fala (âncora).
+4. **Som.** Efeitos e música em trilhas próprias, com abaixamento automático sob a voz.
+5. **Legendas.** Saem do roteiro com os tempos da montagem; tradução com revisão lado a lado.
+6. **Exportação e publicação.**
+
+Qualquer etapa pode ser refeita sem perder o que veio depois: trocar uma frase move as imagens
+ancoradas nela.
+
+### 3.1 Partir de um vídeo bruto (aula gravada, Google Meet)
+
+O segundo jeito de começar: importar uma gravação longa e editar a partir dela.
+
+- **Importação** de MP4 do Meet, Zoom, OBS ou celular, de uma a duas horas. O app cria uma cópia
+  leve para editar com fluidez e usa o original só na exportação.
+- **Transcrição automática** (Whisper, local) com o tempo de cada palavra.
+- **Cortar pelo texto:** apagar um trecho da transcrição corta o vídeo e o som juntos. Serve para
+  tirar o "está me ouvindo?", o tempo esperando alguém, erros e repetições.
+- **Limpeza sugerida:** pausas longas, "é…", "né", tosses e ruído do microfone marcados para o
+  Marcelo aceitar ou recusar, um por um ou todos.
+- **Slides:** importar a apresentação (PDF, Keynote ou PowerPoint exportado em PDF) e colocar cada
+  slide na linha do tempo. O app sugere onde cada slide entra, comparando o texto do slide com a
+  fala e com a tela compartilhada da gravação. Com isso dá para trocar a tela compartilhada borrada
+  do Meet pelo slide limpo em alta resolução.
+- **Professor em PIP** sobre o slide (recortado da câmera da gravação), com posição e tamanho
+  ajustáveis, ou em tela cheia nos trechos sem slide.
+- **Inserções:** simuladores gravados, clipes, títulos e a abertura com o robô, como num vídeo
+  feito do zero.
+- **Capítulos automáticos** a partir dos títulos dos slides, para a descrição do YouTube.
+- **Áudio da aula:** redução de ruído, nivelamento da voz e a mesma meta de −16 LUFS.
+- **Outras pessoas na gravação** (alunos, convidados): o app lista os trechos em que aparecem ou
+  falam, com opção de cortar, borrar o rosto ou tirar o nome da tela. Publicar só com a
+  autorização delas.
+
+## 4. Editor (linha do tempo)
+
+- Trilhas separadas: vídeo principal, sobreposições (PIP, títulos), narração, personagens, efeitos,
+  música, legendas.
+- Cortar, aparar, dividir, mover, duplicar; encaixe nas bordas e nas âncoras; desfazer sem limite.
+- Volume por clipe e por trilha, com curva desenhada; fade de entrada e saída.
+- Transições: corte seco, fusão, fade para preto ou branco, cortina, zoom.
+- Títulos e textos com estilos salvos (lousa, selo "Filme real…", nome sob a pessoa, créditos).
+- PIP: imagem ou vídeo sobre outro, com posição, tamanho, borda, sombra e animação.
+- Movimento de câmera sobre fotos (zoom e deslocamento lentos, "Ken Burns").
+- Velocidade do clipe (câmera lenta, acelerado) com o selo correspondente.
+- Cor: brilho, contraste, sépia (para gravuras).
+- Prévia em tempo real, em qualidade reduzida quando necessário.
+- Marcadores e comentários na linha do tempo.
+
+## 5. Som com as regras da casa
+
+- Medidores sempre visíveis: volume integrado (meta −16 LUFS), pico (abaixo de −1 dBFS) e
+  equilíbrio entre vozes (diferença de até 1,5 LU).
+- Abaixamento automático: fundo pelo menos 26 dB abaixo da voz, frase por frase; efeitos fortes só
+  nas pausas.
+- Trecho marcado como "gravação original" (ex.: Armstrong) não aceita nada por baixo.
+- Biblioteca de efeitos com origem e licença de cada um.
+- O app nunca toca som sozinho; só quando o Marcelo aperta o play.
+
+## 6. Fontes de imagem
+
+- Gravação de simuladores HTML (Playwright): câmera, zoom e recorte animados, sem interface.
+- Robô MJRoBot 3D e lousa (projeto `robozinho-3d`).
+- Fotos, gravuras e clipes, com campo obrigatório de origem e licença; selo automático na imagem.
+- Captura de tela e câmera, para aulas.
+- Imagens e vídeos de modelos locais (skill `local-media-studio`).
+
+## 7. Exportação
+
+Predefinições:
+
+| Destino | Formato |
+|---|---|
+| Original | 1080p, H.264 crf 17, AAC 192k, 30 fps |
+| Celular | 720p, até 30 MB |
+| WhatsApp | 720p, capa nos primeiros quadros |
+| Site | 720p, com pôster JPG |
+| Short | 1080×1920 |
+| Legendas | SRT e VTT por língua |
+
+- Cada exportação vira uma versão numerada (v1, v2…), sem apagar as anteriores.
+- Comparação entre versões: lista dos trechos que mudaram, quadros lado a lado.
+- Folha de contato automática para revisão.
+- Publicação no YouTube pelo fluxo do skill `youtube-upload`: privado primeiro, idioma, aviso de
+  IA, playlist, miniatura, legendas.
+
+## 8. Arquitetura
+
+- **Interface:** Swift + SwiftUI; prévia e composição com AVFoundation e Metal.
+- **Motor:** os scripts Python que já existem (OmniVoice, Whisper, Playwright, mixagem, ffmpeg),
+  organizados como um serviço local que o app chama. Nada é reescrito no começo.
+- **Assistentes:** uma camada única "provedor de chat" com dois tipos, compatível com OpenAI e
+  Anthropic.
+- **Projeto:** uma pasta (ex.: no Dropbox) com `projeto.json` legível (cenas, falas, trilhas, clipes,
+  âncoras, estilos, créditos) e as mídias ao lado. O Claude Code pode editar o mesmo JSON, e o app
+  recarrega.
+
+## 9. Etapas
+
+| Etapa | Entrega | Teste |
+|---|---|---|
+| 1 | Linha do tempo com trilhas, cortes, volume, transições simples, exportação 1080p | abrir a Apollo 11 a partir das mídias e exportar igual |
+| 2 | Títulos, legendas (SRT/VTT), PIP, movimento sobre fotos | refazer a Parte 1 |
+| 2b | Vídeo bruto: importação longa, transcrição, cortar pelo texto, slides do PDF, professor em PIP, capítulos | editar uma aula do Meet de uma hora |
+| 3 | Narração com voz clonada, escolha de tomadas, âncoras | trocar uma frase e ver as imagens acompanharem |
+| 4 | Assistentes (Splash, Ollama, DeepSeek, Claude) e modo só local | escrever um roteiro curto com cada um |
+| 5 | Som: medidores, abaixamento automático, biblioteca de efeitos | conferir as regras num vídeo novo |
+| 6 | Gravação de simuladores, robô 3D | vídeo de um simulador do zero |
+| 7 | Predefinições de exportação, versões, publicação no YouTube | um vídeo novo, do roteiro ao YouTube |
+
+## 10. Perguntas em aberto
+
+1. Nome do app.
+2. Onde fica o código: repositório novo no GitHub (privado ou público)?
+3. Música: usar só trilhas livres de direitos, ou também gerar música com modelo local?
+4. Preciso suportar outro idioma de interface além do português?
+5. Mac mínimo (chip, versão do macOS)?
+6. Uma aula gravada do Meet (com os slides em PDF) para usar como teste da etapa 2b.

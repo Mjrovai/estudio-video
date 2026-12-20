@@ -1,0 +1,77 @@
+import AVKit
+import EstudioCore
+import SwiftUI
+
+struct JanelaPrincipal: View {
+    @EnvironmentObject var e: Estado
+
+    var body: some View {
+        VSplitView {
+            HSplitView {
+                VStack(spacing: 0) {
+                    Player(player: e.player)
+                        .background(Color.black)
+                    Transporte()
+                }
+                .frame(minWidth: 560, minHeight: 300)
+                Inspetor()
+                    .frame(minWidth: 260, idealWidth: 300, maxWidth: 380)
+            }
+            .frame(minHeight: 320)
+            LinhaDoTempo()
+                .frame(minHeight: 200, idealHeight: 300)
+        }
+        .navigationTitle((e.url?.deletingLastPathComponent().lastPathComponent ?? e.projeto.nome) + (e.modificado ? " — editado" : ""))
+        .onDrop(of: [.fileURL], isTargeted: nil) { itens in
+            Task {
+                var urls: [URL] = []
+                for i in itens {
+                    if let u = try? await i.loadItem(forTypeIdentifier: "public.file-url") as? Data, let url = URL(dataRepresentation: u, relativeTo: nil) { urls.append(url) }
+                }
+                if let j = urls.first(where: { $0.pathExtension == "json" }) { e.abrir(j) } else { await e.importar(urls) }
+            }
+            return true
+        }
+    }
+}
+
+struct Player: NSViewRepresentable {
+    let player: AVPlayer
+    func makeNSView(context: Context) -> AVPlayerView {
+        let v = AVPlayerView()
+        v.player = player
+        v.controlsStyle = .none
+        v.videoGravity = .resizeAspect
+        return v
+    }
+    func updateNSView(_ v: AVPlayerView, context: Context) {}
+}
+
+/// Tempo como m:ss.qq (qq = quadro dentro do segundo).
+func relogio(_ t: Double, fps: Int = 30) -> String {
+    let t = max(0, t)
+    let m = Int(t) / 60, s = Int(t) % 60, q = Int((t - floor(t)) * Double(fps))
+    return String(format: "%d:%02d.%02d", m, s, q)
+}
+
+struct Transporte: View {
+    @EnvironmentObject var e: Estado
+    var body: some View {
+        HStack(spacing: 14) {
+            Button { e.irPara(0) } label: { Image(systemName: "backward.end.fill") }.help("Início")
+            Button { e.tocarPausar() } label: { Image(systemName: e.tocando ? "pause.fill" : "play.fill").frame(width: 18) }.help("Tocar ou pausar (espaço)")
+            Text(relogio(e.cabeca, fps: e.projeto.formato.fps) + "  /  " + relogio(e.projeto.duracao, fps: e.projeto.formato.fps))
+                .font(.system(.body, design: .monospaced))
+            Spacer()
+            if let f = e.exportando {
+                ProgressView(value: f).frame(width: 160)
+                Text("exportando \(Int(f * 100))%").font(.caption)
+            } else if let m = e.mensagem {
+                Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Button { e.mensagem = nil } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 12).padding(.vertical, 6)
+    }
+}

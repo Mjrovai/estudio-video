@@ -1,0 +1,27 @@
+#!/bin/bash
+# Compila e monta Estudio.app (sem Xcode: SwiftPM + Info.plist + assinatura local).
+set -euo pipefail
+cd "$(dirname "$0")"
+swift build -c release
+APP=build/Estudio.app
+rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp .build/release/Estudio "$APP/Contents/MacOS/Estudio"
+cp .build/release/estudio-cli build/estudio-cli
+cat > "$APP/Contents/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>Estúdio</string>
+  <key>CFBundleDisplayName</key><string>Estúdio</string>
+  <key>CFBundleIdentifier</key><string>com.mjrovai.estudio</string>
+  <key>CFBundleExecutable</key><string>Estudio</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
+</dict></plist>
+P
+codesign --force --sign - "$APP"
+echo "pronto: $PWD/$APP"

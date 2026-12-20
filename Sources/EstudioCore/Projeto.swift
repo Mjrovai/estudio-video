@@ -1,0 +1,118 @@
+import Foundation
+
+/// O projeto inteiro, gravado como `projeto.json` legível (dá para editar à mão ou por script).
+/// Tempos em segundos. Caminhos de mídia relativos à pasta do projeto (ou absolutos).
+public struct Projeto: Codable, Equatable, Sendable {
+    public var versao: Int = 1
+    public var nome: String
+    public var formato: Formato = Formato()
+    public var trilhas: [Trilha] = []
+
+    public init(nome: String, formato: Formato = Formato(), trilhas: [Trilha] = []) {
+        self.nome = nome; self.formato = formato; self.trilhas = trilhas
+    }
+
+    /// Fim do último clipe (duração do vídeo exportado).
+    public var duracao: Double { trilhas.flatMap(\.clipes).map(\.fim).max() ?? 0 }
+
+    public func trilha(com id: String) -> Trilha? { trilhas.first { $0.id == id } }
+
+    public static func abrir(_ url: URL) throws -> Projeto {
+        let dados = try Data(contentsOf: url)
+        return try JSONDecoder().decode(Projeto.self, from: dados)
+    }
+
+    public func gravar(_ url: URL) throws {
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        try enc.encode(self).write(to: url, options: .atomic)
+    }
+}
+
+public struct Formato: Codable, Equatable, Sendable {
+    public var largura: Int = 1920
+    public var altura: Int = 1080
+    public var fps: Int = 30
+    public init(largura: Int = 1920, altura: Int = 1080, fps: Int = 30) {
+        self.largura = largura; self.altura = altura; self.fps = fps
+    }
+}
+
+public enum TipoTrilha: String, Codable, Sendable { case video, audio }
+
+/// Uma trilha. Trilhas de vídeo mais acima na lista ficam por cima na imagem.
+/// Numa trilha de vídeo, dois clipes que se sobrepõem fazem uma fusão nesse trecho.
+public struct Trilha: Codable, Equatable, Identifiable, Sendable {
+    public var id: String
+    public var nome: String
+    public var tipo: TipoTrilha
+    public var volumeDB: Double = 0
+    public var muda: Bool = false
+    public var clipes: [Clipe] = []
+
+    public init(id: String = UUID().uuidString, nome: String, tipo: TipoTrilha, volumeDB: Double = 0, muda: Bool = false, clipes: [Clipe] = []) {
+        self.id = id; self.nome = nome; self.tipo = tipo; self.volumeDB = volumeDB; self.muda = muda; self.clipes = clipes
+    }
+
+    enum CodingKeys: String, CodingKey { case id, nome, tipo, volumeDB = "volume_db", muda, clipes }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+        nome = try c.decode(String.self, forKey: .nome)
+        tipo = try c.decode(TipoTrilha.self, forKey: .tipo)
+        volumeDB = try c.decodeIfPresent(Double.self, forKey: .volumeDB) ?? 0
+        muda = try c.decodeIfPresent(Bool.self, forKey: .muda) ?? false
+        clipes = try c.decodeIfPresent([Clipe].self, forKey: .clipes) ?? []
+    }
+}
+
+/// Um pedaço de mídia posto na linha do tempo.
+public struct Clipe: Codable, Equatable, Identifiable, Sendable {
+    public var id: String
+    public var arquivo: String
+    /// Onde o clipe começa na linha do tempo.
+    public var inicio: Double
+    /// De que ponto do arquivo ele começa.
+    public var de: Double = 0
+    public var duracao: Double
+    public var volumeDB: Double = 0
+    /// Vídeo: entra e sai pelo preto. Áudio: sobe e desce o volume.
+    public var fadeEntrada: Double = 0
+    public var fadeSaida: Double = 0
+    public var nome: String?
+
+    public var fim: Double { inicio + duracao }
+
+    public init(id: String = UUID().uuidString, arquivo: String, inicio: Double, de: Double = 0, duracao: Double,
+                volumeDB: Double = 0, fadeEntrada: Double = 0, fadeSaida: Double = 0, nome: String? = nil) {
+        self.id = id; self.arquivo = arquivo; self.inicio = inicio; self.de = de; self.duracao = duracao
+        self.volumeDB = volumeDB; self.fadeEntrada = fadeEntrada; self.fadeSaida = fadeSaida; self.nome = nome
+    }
+
+    enum CodingKeys: String, CodingKey { case id, arquivo, inicio, de, duracao, volumeDB = "volume_db", fadeEntrada = "fade_entrada", fadeSaida = "fade_saida", nome }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+        arquivo = try c.decode(String.self, forKey: .arquivo)
+        inicio = try c.decode(Double.self, forKey: .inicio)
+        de = try c.decodeIfPresent(Double.self, forKey: .de) ?? 0
+        duracao = try c.decode(Double.self, forKey: .duracao)
+        volumeDB = try c.decodeIfPresent(Double.self, forKey: .volumeDB) ?? 0
+        fadeEntrada = try c.decodeIfPresent(Double.self, forKey: .fadeEntrada) ?? 0
+        fadeSaida = try c.decodeIfPresent(Double.self, forKey: .fadeSaida) ?? 0
+        nome = try c.decodeIfPresent(String.self, forKey: .nome)
+    }
+
+    /// Nome curto para mostrar no clipe.
+    public var rotulo: String { nome ?? URL(fileURLWithPath: arquivo).deletingPathExtension().lastPathComponent }
+}
+
+/// Decibéis para ganho linear. O AVFoundation não amplifica: o ganho fica entre 0 e 1 (até 0 dB).
+public func ganho(_ db: Double) -> Float { db <= -80 ? 0 : Float(min(1, pow(10, db / 20))) }
+
+public extension Projeto {
+    /// Resolve o caminho de um clipe em relação à pasta do projeto.
+    func url(de clipe: Clipe, pasta: URL) -> URL {
+        clipe.arquivo.hasPrefix("/") ? URL(fileURLWithPath: clipe.arquivo) : pasta.appendingPathComponent(clipe.arquivo)
+    }
+}
