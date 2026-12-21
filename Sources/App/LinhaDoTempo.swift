@@ -123,6 +123,10 @@ struct Faixa: View {
         }
         .frame(width: largura, height: alturaTrilha)
         .coordinateSpace(name: "faixa")
+        .contextMenu {
+            Button("Colar no cursor") { e.trilhaAtiva = trilha.id; e.colar() }.keyboardShortcut("v")
+            Button(e.tocando ? "Pausar" : "Tocar") { e.tocarPausar() }.keyboardShortcut(.space, modifiers: [])
+        }
         .overlay(alignment: .bottom) { Divider() }
         .opacity(trilha.muda ? 0.45 : 1)
     }
@@ -164,6 +168,7 @@ struct ClipeVista: View {
             e.player.pause(); e.irPara(Double(p.x) / e.zoom)
         }
         .help("\(clipe.rotulo)\n\(relogio(clipe.inicio)) – \(relogio(clipe.fim))")
+        .contextMenu { MenuClipe(clipe: clipe, trilha: trilha) }
     }
 
     func arraste(_ w: CGFloat) -> some Gesture {
@@ -231,5 +236,39 @@ struct Fades: View {
                 ctx.fill(p, with: .color(.black.opacity(0.35)))
             }
         }
+    }
+}
+
+/// Menu do botão direito sobre um clipe, com os nomes e atalhos do iMovie.
+struct MenuClipe: View {
+    @EnvironmentObject var e: Estado
+    let clipe: Clipe
+    let trilha: Trilha
+    func sel() { e.selecao = clipe.id; e.trilhaAtiva = trilha.id }
+    var body: some View {
+        Button(e.tocando ? "Pausar" : "Tocar") { e.tocarPausar() }.keyboardShortcut(.space, modifiers: [])
+        Divider()
+        Button("Recortar") { sel(); e.recortar() }.keyboardShortcut("x")
+        Button("Copiar") { sel(); e.copiar() }.keyboardShortcut("c")
+        Button("Colar no cursor") { e.trilhaAtiva = trilha.id; e.colar() }.keyboardShortcut("v")
+        Button("Duplicar") { sel(); e.duplicar() }.keyboardShortcut("d")
+        Button("Apagar") { sel(); e.apagarSelecao() }.keyboardShortcut(.delete, modifiers: [])
+        Divider()
+        Button("Dividir clipe no cursor") { sel(); e.cortarNoCursor() }.keyboardShortcut("b")
+        if trilha.tipo == .video {
+            Button("Separar o som") { sel(); e.separarSom() }.keyboardShortcut("b", modifiers: [.command, .option])
+        }
+        Button("Aparar até o cursor") { sel(); e.aparar() }.keyboardShortcut("/", modifiers: [.option])
+        Divider()
+        if trilha.tipo == .video {
+            Button("Fusão com o clipe anterior") { sel(); e.fusaoComAnterior(0.5) }.keyboardShortcut("t")
+        }
+        Button("Volume normal (0 dB)") { sel(); e.mudar { p in mudarClipe(&p) { $0.volumeDB = 0 } } }
+        Button("Silenciar o clipe") { sel(); e.mudar { p in mudarClipe(&p) { $0.volumeDB = -100 } } }
+        Button("Tirar entrada e saída suaves") { sel(); e.mudar { p in mudarClipe(&p) { $0.fadeEntrada = 0; $0.fadeSaida = 0 } } }
+    }
+    func mudarClipe(_ p: inout Projeto, _ f: (inout Clipe) -> Void) {
+        guard let i = p.trilhas.firstIndex(where: { $0.id == trilha.id }), let j = p.trilhas[i].clipes.firstIndex(where: { $0.id == clipe.id }) else { return }
+        f(&p.trilhas[i].clipes[j])
     }
 }

@@ -23,14 +23,17 @@ public enum ErroExportacao: LocalizedError {
 public enum Exportador {
 
     public static func exportar(_ p: Projeto, pasta: URL, para saida: URL, predefinicao pre: Predefinicao = .original,
-                                progresso: (@Sendable (Double) -> Void)? = nil) async throws {
+                                progresso: (@Sendable (Double) -> Void)? = nil) async throws -> ResultadoExportacao {
         var proj = p
         proj.formato.largura = pre.largura; proj.formato.altura = pre.altura
         let m = try await Montador.montar(proj, pasta: pasta)
         try? FileManager.default.removeItem(at: saida)
 
-        let leitor = try AVAssetReader(asset: m.composicao)
-        leitor.timeRange = CMTimeRange(start: .zero, duration: tempo(m.duracao))
+        // um leitor para a imagem e outro para o som: com um só, o leitor e o gravador podem esperar um pelo outro para sempre
+        let faixaTempo = CMTimeRange(start: .zero, duration: tempo(m.duracao))
+        let leitorV = try AVAssetReader(asset: m.composicao); leitorV.timeRange = faixaTempo
+        let leitorA = try AVAssetReader(asset: m.composicao); leitorA.timeRange = faixaTempo
+        var leitores: [AVAssetReader] = []
         let escritor = try AVAssetWriter(outputURL: saida, fileType: .mp4)
         escritor.shouldOptimizeForNetworkUse = true
 
@@ -56,7 +59,7 @@ public enum Exportador {
                 ] as [String: Any],
             ])
             entradaV.expectsMediaDataInRealTime = false
-            leitor.add(saidaV); escritor.add(entradaV); pares.append((saidaV, entradaV))
+            leitorV.add(saidaV); leitores.append(leitorV); escritor.add(entradaV); pares.append((saidaV, entradaV))
         }
         let fa = try await m.composicao.loadTracks(withMediaType: .audio)
         if !fa.isEmpty {
@@ -67,18 +70,22 @@ public enum Exportador {
             let entradaA = AVAssetWriterInput(mediaType: .audio, outputSettings: [
                 AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: pre.bitsAudio])
             entradaA.expectsMediaDataInRealTime = false
-            leitor.add(saidaA); escritor.add(entradaA); pares.append((saidaA, entradaA))
+            leitorA.add(saidaA); leitores.append(leitorA); escritor.add(entradaA); pares.append((saidaA, entradaA))
         }
         guard !pares.isEmpty else { throw ErroExportacao.falhou("O projeto não tem nada para exportar.") }
 
-        guard leitor.startReading() else { throw ErroExportacao.falhou("Leitura: \(leitor.error?.localizedDescription ?? "?")") }
+        for leitor in leitores {
+            guard leitor.startReading() else { throw ErroExportacao.falhou("Leitura: \(leitor.error?.localizedDescription ?? "?")") }
+        }
         guard escritor.startWriting() else { throw ErroExportacao.falhou("Gravação: \(escritor.error?.localizedDescription ?? "?")") }
         escritor.startSession(atSourceTime: .zero)
 
         let total = max(m.duracao, 0.001)
+        var contador: Caixa?
         try await withThrowingTaskGroup(of: Void.self) { grupo in
             for (i, (saida, entrada)) in pares.enumerated() {
                 let caixa = Caixa(saida: saida, entrada: entrada)
+                if entrada.mediaType == .audio { caixa.ganho = Float(pow(10, m.reforcoDB / 20)); contador = caixa }
                 grupo.addTask {
                     try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
                         let fila = DispatchQueue(label: "exporta.\(i)")
@@ -90,7 +97,8 @@ public enum Exportador {
                                 if i == 0, let progresso {
                                     progresso(min(1, CMSampleBufferGetPresentationTimeStamp(amostra).seconds / total))
                                 }
-                                if !caixa.entrada.append(amostra) {
+                                let final = caixa.ganho != 1 || caixa.entrada.mediaType == .audio ? (caixa.processar(amostra) ?? amostra) : amostra
+                                if !caixa.entrada.append(final) {
                                     caixa.entrada.markAsFinished(); cont.resume(throwing: ErroExportacao.falhou("Falha ao gravar amostra.")); return
                                 }
                             }
@@ -100,16 +108,60 @@ public enum Exportador {
             }
             try await grupo.waitForAll()
         }
-        if leitor.status == .failed { escritor.cancelWriting(); throw ErroExportacao.falhou("Leitura: \(leitor.error?.localizedDescription ?? "?")") }
+        if let ruim = leitores.first(where: { $0.status == .failed }) { escritor.cancelWriting(); throw ErroExportacao.falhou("Leitura: \(ruim.error?.localizedDescription ?? "?")") }
         await escritor.finishWriting()
         if escritor.status != .completed { throw ErroExportacao.falhou("Gravação: \(escritor.error?.localizedDescription ?? "?")") }
         progresso?(1)
+        return ResultadoExportacao(picoDB: 20 * log10(Double(max(contador?.pico ?? 0, 1e-9))), amostrasLimitadas: contador?.limitadas ?? 0, reforcoDB: m.reforcoDB)
+    }
+}
+
+public struct ResultadoExportacao: Sendable {
+    /// Pico do som antes da proteção (dBFS).
+    public let picoDB: Double
+    /// Amostras que passaram do máximo e foram seguradas em −0,2 dBFS (som estourado).
+    public let amostrasLimitadas: Int
+    public let reforcoDB: Double
+    public var aviso: String? {
+        amostrasLimitadas > 0 ? String(format: "Atenção: o som passou do máximo (pico %+.1f dBFS) e foi segurado em %d amostras. Abaixe o volume do trecho mais alto.", picoDB, amostrasLimitadas) : nil
     }
 }
 
 final class Caixa: @unchecked Sendable {
     let saida: AVAssetReaderOutput
     let entrada: AVAssetWriterInput
+    var ganho: Float = 1
+    var pico: Float = 0
+    var limitadas = 0
     init(saida: AVAssetReaderOutput, entrada: AVAssetWriterInput) { self.saida = saida; self.entrada = entrada }
+
+    /// Som (PCM float): aplica o ganho de reforço, mede o pico e segura o que passaria do máximo.
+    func processar(_ sb: CMSampleBuffer) -> CMSampleBuffer? {
+        guard let bloco = CMSampleBufferGetDataBuffer(sb), let fmt = CMSampleBufferGetFormatDescription(sb) else { return nil }
+        let n = CMBlockBufferGetDataLength(bloco)
+        var novo: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: n, blockAllocator: nil, customBlockSource: nil,
+                                                 offsetToData: 0, dataLength: n, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &novo) == noErr,
+              let novo else { return nil }
+        var ptr: UnsafeMutablePointer<CChar>?
+        CMBlockBufferGetDataPointer(novo, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: nil, dataPointerOut: &ptr)
+        guard let ptr else { return nil }
+        CMBlockBufferCopyDataBytes(bloco, atOffset: 0, dataLength: n, destination: ptr)
+        let limite: Float = 0.977   // −0,2 dBFS
+        ptr.withMemoryRebound(to: Float.self, capacity: n / 4) { f in
+            for i in 0..<(n / 4) {
+                var x = f[i] * ganho
+                let a = abs(x)
+                if a > pico { pico = a }
+                if a > limite { x = x > 0 ? limite : -limite; limitadas += 1 }
+                f[i] = x
+            }
+        }
+        var saida: CMSampleBuffer?
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: novo, formatDescription: fmt,
+            sampleCount: CMSampleBufferGetNumSamples(sb), presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(sb),
+            packetDescriptions: nil, sampleBufferOut: &saida)
+        return saida
+    }
 }
 

@@ -19,6 +19,9 @@ public struct Montagem: @unchecked Sendable {
     public let video: AVMutableVideoComposition?
     public let audio: AVMutableAudioMix?
     public let duracao: Double
+    /// O mixer só abaixa o volume: com clipes acima de 0 dB, a mistura sai abaixada por este tanto
+    /// e a exportação devolve o ganho depois (no player, tudo soa mais baixo por igual).
+    public let reforcoDB: Double
 }
 
 func tempo(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale: 48_000) }
@@ -39,6 +42,8 @@ public enum Montador {
 
     public static func montar(_ p: Projeto, pasta: URL) async throws -> Montagem {
         let comp = AVMutableComposition()
+        let maior = p.trilhas.filter { $0.tipo == .audio || !$0.muda }.flatMap { t in t.clipes.map { $0.volumeDB + t.volumeDB } }.max() ?? 0
+        let reforco = min(24, max(0, maior))
         var ativos: [URL: AVURLAsset] = [:]
         func ativo(_ c: Clipe) throws -> AVURLAsset {
             let u = p.url(de: c, pasta: pasta)
@@ -92,7 +97,7 @@ public enum Montador {
                 }
                 try raiasA[raia!].0.insertTimeRange(faixa, of: fa, at: onde)
                 raiasA[raia!].1 = c.fim
-                rampas[raiasA[raia!].2].1 += pontos(c, ganho(c.volumeDB + tr.volumeDB) * (tr.muda ? 0 : 1))
+                rampas[raiasA[raia!].2].1 += pontos(c, ganho(c.volumeDB + tr.volumeDB - reforco) * (tr.muda ? 0 : 1))
             }
         }
 
@@ -108,7 +113,7 @@ public enum Montador {
             vc = v
         }
         let mix = AVMutableAudioMix(); mix.inputParameters = parametros
-        return Montagem(composicao: comp, video: vc, audio: parametros.isEmpty ? nil : mix, duracao: dur)
+        return Montagem(composicao: comp, video: vc, audio: parametros.isEmpty ? nil : mix, duracao: dur, reforcoDB: reforco)
     }
 
     /// Trechos de volume de um clipe: (início, fim, volume no início, volume no fim), com as rampas de entrada e saída.

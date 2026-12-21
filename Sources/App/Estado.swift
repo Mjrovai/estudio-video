@@ -43,7 +43,8 @@ final class Estado: ObservableObject {
     /// Tira o foco dos campos de texto, para as teclas voltarem à linha do tempo.
     func soltarFoco() { NSApp.keyWindow?.makeFirstResponder(nil) }
 
-    /// Teclas da linha do tempo. Funcionam sempre, menos enquanto se digita num campo.
+    /// Teclas da linha do tempo, com os atalhos do iMovie. Funcionam sempre, menos enquanto se digita num campo
+    /// (aí ⌘X, ⌘C e ⌘V voltam a ser do campo).
     private var monitorTeclas: Any?
     func instalarTeclado() {
         guard monitorTeclas == nil else { return }
@@ -51,25 +52,36 @@ final class Estado: ObservableObject {
             guard let self else { return ev }
             if let r = NSApp.keyWindow?.firstResponder as? NSTextView, r.isEditable { return ev }
             let mods = ev.modifierFlags.intersection([.command, .option, .control])
-            guard mods.isEmpty || mods == [.command] && ev.charactersIgnoringModifiers == "b" else { return ev }
+            let tecla = ev.charactersIgnoringModifiers?.lowercased() ?? ""
             let quadro = 1.0 / Double(self.projeto.formato.fps)
             let passo = ev.modifierFlags.contains(.shift) ? 1.0 : quadro
-            switch ev.keyCode {
-            case 49: self.tocarPausar()                                   // espaço
-            case 123: self.player.pause(); self.irPara(self.cabeca - passo) // ←  (⇧ = 1 s)
-            case 124: self.player.pause(); self.irPara(self.cabeca + passo) // →
-            case 115: self.irPara(0)                                      // Home
-            case 119: self.irPara(self.projeto.duracao)                   // End
-            case 51, 117: self.apagarSelecao()                            // Delete
-            case 53: self.selecao = nil                                   // Esc
-            default:
-                switch ev.charactersIgnoringModifiers?.lowercased() {
-                case "b": self.cortarNoCursor()
-                case "d": self.fusaoComAnterior(0.5)
-                case "=", "+": self.zoom = min(self.zoom * 1.5, 400)
-                case "-": self.zoom = max(self.zoom / 1.5, 1)
-                default: return ev
+            switch (mods, tecla) {
+            case ([.command], "x"): self.recortar()
+            case ([.command], "c"): self.copiar()
+            case ([.command], "v"): self.colar()
+            case ([.command], "b"): self.cortarNoCursor()
+            case ([.command, .option], "b"): self.separarSom()
+            case ([.command], "t"): self.fusaoComAnterior(0.5)
+            case ([.command], "d"): self.duplicar()
+            case ([.option], "/"), ([.option], "÷"): self.aparar()
+            case ([], _):
+                switch ev.keyCode {
+                case 49: self.tocarPausar()                                     // espaço
+                case 123: self.player.pause(); self.irPara(self.cabeca - passo)   // ←  (⇧ = 1 s)
+                case 124: self.player.pause(); self.irPara(self.cabeca + passo)   // →
+                case 115: self.irPara(0)                                        // Home
+                case 119: self.irPara(self.projeto.duracao)                     // End
+                case 51, 117: self.apagarSelecao()                              // Delete
+                case 53: self.selecao = nil                                     // Esc
+                default:
+                    switch tecla {
+                    case "b": self.cortarNoCursor()
+                    case "=", "+": self.zoom = min(self.zoom * 1.5, 400)
+                    case "-": self.zoom = max(self.zoom / 1.5, 1)
+                    default: return ev
+                    }
                 }
+            default: return ev
             }
             return nil
         }
@@ -181,6 +193,70 @@ final class Estado: ObservableObject {
         guard let (i, j) = clipeSelecionado else { mensagem = "Selecione um clipe para apagar."; return }
         mudar { $0.trilhas[i].clipes.remove(at: j) }
         selecao = nil
+    }
+
+    // MARK: recortar, copiar, colar e afins (como no iMovie)
+
+    private var transferencia: (tipo: TipoTrilha, clipe: Clipe)?
+
+    func copiar() {
+        guard let (i, j) = clipeSelecionado else { mensagem = "Selecione um clipe para copiar."; return }
+        transferencia = (projeto.trilhas[i].tipo, projeto.trilhas[i].clipes[j])
+        mensagem = "Copiado: \(projeto.trilhas[i].clipes[j].rotulo). ⌘V cola no cursor."
+    }
+
+    func recortar() {
+        guard clipeSelecionado != nil else { mensagem = "Selecione um clipe para recortar."; return }
+        copiar(); apagarSelecao()
+        mensagem = "Recortado. ⌘V cola no cursor."
+    }
+
+    /// Cola no cursor, na trilha ativa (ou na primeira trilha do mesmo tipo).
+    func colar() {
+        guard let (tipo, c) = transferencia else { mensagem = "Nada copiado ainda."; return }
+        var novo = c; novo.id = UUID().uuidString; novo.inicio = cabeca
+        mudar { p in
+            let i = p.trilhas.firstIndex { $0.id == trilhaAtiva && $0.tipo == tipo } ?? p.trilhas.firstIndex { $0.tipo == tipo }
+            if let i { p.trilhas[i].clipes.append(novo) } else { p.trilhas.append(Trilha(nome: tipo == .video ? "Vídeo" : "Áudio", tipo: tipo, clipes: [novo])) }
+        }
+        selecao = novo.id
+    }
+
+    /// Duplica o clipe selecionado logo depois dele.
+    func duplicar() {
+        guard let (i, j) = clipeSelecionado else { return }
+        var novo = projeto.trilhas[i].clipes[j]; novo.id = UUID().uuidString; novo.inicio = novo.fim
+        mudar { $0.trilhas[i].clipes.append(novo) }
+        selecao = novo.id
+    }
+
+    /// Aparar até o cursor: tira do clipe o lado mais curto até o cursor (o começo ou o fim).
+    func aparar() {
+        guard let (i, j) = clipeSelecionado else { mensagem = "Selecione um clipe para aparar."; return }
+        let c = projeto.trilhas[i].clipes[j], t = cabeca
+        guard c.inicio + 0.02 < t && t < c.fim - 0.02 else { mensagem = "O cursor vermelho não está sobre o clipe selecionado."; return }
+        mudar { p in
+            var d = p.trilhas[i].clipes[j]
+            if t - d.inicio < d.fim - t { d.de += t - d.inicio; d.duracao = d.fim - t; d.inicio = t } else { d.duracao = t - d.inicio }
+            p.trilhas[i].clipes[j] = d
+        }
+    }
+
+    /// Separar o som: o som de um clipe de vídeo vira um clipe próprio numa trilha de áudio, e o vídeo fica mudo.
+    func separarSom() {
+        guard let (i, j) = clipeSelecionado, projeto.trilhas[i].tipo == .video else { mensagem = "Selecione um clipe de vídeo para separar o som."; return }
+        let c = projeto.trilhas[i].clipes[j]
+        var som = c; som.id = UUID().uuidString; som.fadeEntrada = 0; som.fadeSaida = 0
+        som.nome = "Som de " + c.rotulo
+        mudar { p in
+            p.trilhas[i].clipes[j].volumeDB = -100
+            if let k = p.trilhas.firstIndex(where: { $0.tipo == .audio && $0.nome == "Som do vídeo" }) { p.trilhas[k].clipes.append(som) }
+            else {
+                let k = p.trilhas.firstIndex { $0.tipo == .audio } ?? p.trilhas.count
+                p.trilhas.insert(Trilha(nome: "Som do vídeo", tipo: .audio, clipes: [som]), at: k)
+            }
+        }
+        selecao = som.id
     }
 
     /// Fusão: estende o clipe anterior da mesma trilha por cima do começo deste.
@@ -333,11 +409,11 @@ final class Estado: ObservableObject {
         Task {
             do {
                 let inicio = Date()
-                try await Exportador.exportar(p, pasta: pasta, para: saida, predefinicao: pre) { f in
+                let r = try await Exportador.exportar(p, pasta: pasta, para: saida, predefinicao: pre) { f in
                     Task { @MainActor in self.exportando = f }
                 }
                 exportando = nil
-                mensagem = String(format: "Exportado em %.0f s: %@", Date().timeIntervalSince(inicio), saida.lastPathComponent)
+                mensagem = r.aviso ?? String(format: "Exportado em %.0f s: %@ (pico do som %.1f dBFS)", Date().timeIntervalSince(inicio), saida.lastPathComponent, r.picoDB)
                 NSWorkspace.shared.activateFileViewerSelecting([saida])
             } catch {
                 exportando = nil

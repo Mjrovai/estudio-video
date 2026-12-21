@@ -76,14 +76,17 @@ struct EstudioApp: App {
                 Button("Refazer") { estado.refazerUltima() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!estado.podeRefazer)
             }
             CommandMenu("Linha do tempo") {
-                Button(estado.tocando ? "Pausar" : "Tocar") { estado.tocarPausar() }.keyboardShortcut(.space, modifiers: [])
-                Button("Voltar ao início") { estado.irPara(0) }.keyboardShortcut(.home, modifiers: [])
-                Button("Recuar 1 quadro") { estado.irPara(estado.cabeca - 1.0 / Double(estado.projeto.formato.fps)) }.keyboardShortcut(.leftArrow, modifiers: [])
-                Button("Avançar 1 quadro") { estado.irPara(estado.cabeca + 1.0 / Double(estado.projeto.formato.fps)) }.keyboardShortcut(.rightArrow, modifiers: [])
+                Button(estado.tocando ? "Pausar  (espaço)" : "Tocar  (espaço)") { estado.tocarPausar() }
+                Button("Voltar ao início  (Home)") { estado.irPara(0) }
+                Button("Recuar 1 quadro  (←, com ⇧ 1 s)") { estado.irPara(estado.cabeca - 1.0 / Double(estado.projeto.formato.fps)) }
+                Button("Avançar 1 quadro  (→, com ⇧ 1 s)") { estado.irPara(estado.cabeca + 1.0 / Double(estado.projeto.formato.fps)) }
                 Divider()
-                Button("Cortar no cursor") { estado.cortarNoCursor() }.keyboardShortcut("b")
-                Button("Apagar clipe") { estado.apagarSelecao() }.keyboardShortcut(.delete, modifiers: []).disabled(estado.selecao == nil)
-                Button("Fusão com o clipe anterior (0,5 s)") { estado.fusaoComAnterior(0.5) }.keyboardShortcut("d").disabled(estado.selecao == nil)
+                Button("Dividir clipe no cursor  (⌘B)") { estado.cortarNoCursor() }
+                Button("Separar o som  (⌥⌘B)") { estado.separarSom() }
+                Button("Aparar até o cursor  (⌥/)") { estado.aparar() }
+                Button("Duplicar  (⌘D)") { estado.duplicar() }
+                Button("Apagar clipe  (Delete)") { estado.apagarSelecao() }.disabled(estado.selecao == nil)
+                Button("Fusão com o clipe anterior, 0,5 s  (⌘T)") { estado.fusaoComAnterior(0.5) }.disabled(estado.selecao == nil)
                 Divider()
                 Button("Nova trilha de vídeo") { estado.adicionarTrilha(.video) }
                 Button("Nova trilha de áudio") { estado.adicionarTrilha(.audio) }

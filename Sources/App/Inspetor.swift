@@ -56,7 +56,7 @@ struct Inspetor: View {
             ForEach(e.projeto.trilhas.filter { $0.tipo == tr.tipo }) { Text($0.nome).tag($0.id) }
         }
         HStack {
-            Button("Cortar no cursor") { e.cortarNoCursor() }
+            Button("Dividir no cursor") { e.cortarNoCursor() }
             Button("Apagar", role: .destructive) { e.apagarSelecao() }
         }
     }
@@ -101,7 +101,7 @@ struct Inspetor: View {
     func controleDB(_ r: String, _ v: Double, _ f: @escaping (Double) -> Void) -> some View {
         HStack {
             Text(r).frame(width: 110, alignment: .leading).foregroundStyle(.secondary)
-            Slider(value: Binding(get: { max(-40, v) }, set: f), in: -40...0) { ed in if ed { e.comecarArraste() } else { e.terminarArraste() } }
+            Slider(value: Binding(get: { max(-40, min(12, v)) }, set: { x in f(x <= -39.9 ? -100 : (abs(x) < 0.4 ? 0 : x)) }), in: -40...12) { ed in if ed { e.comecarArraste() } else { e.terminarArraste() } }
             Text(v <= -40 ? "−∞" : String(format: "%+.1f dB", v)).font(.system(.caption, design: .monospaced)).frame(width: 64, alignment: .trailing)
         }
     }

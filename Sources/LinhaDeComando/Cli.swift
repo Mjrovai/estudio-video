@@ -35,11 +35,12 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 let pre: Predefinicao = args.contains("--celular") ? .celular : .original
                 let t0 = Date()
                 let ultimo = Contador()
-                try await Exportador.exportar(p, pasta: pasta, para: saida, predefinicao: pre) { f in
+                let r = try await Exportador.exportar(p, pasta: pasta, para: saida, predefinicao: pre) { f in
                     let pct = Int(f * 100)
                     if pct / 10 != ultimo.v / 10 { ultimo.v = pct; FileHandle.standardError.write("  \(pct)%\n".data(using: .utf8)!) }
                 }
-                print(String(format: "exportado: %@ (%@) em %.0f s", saida.path, pre.nome, Date().timeIntervalSince(t0)))
+                print(String(format: "exportado: %@ (%@) em %.0f s; pico do som %.1f dBFS, reforço %.1f dB", saida.path, pre.nome, Date().timeIntervalSince(t0), r.picoDB, r.reforcoDB))
+                if let a = r.aviso { print(a) }
             default: uso()
             }
         } catch {
