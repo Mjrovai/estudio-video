@@ -40,6 +40,41 @@ final class Estado: ObservableObject {
         }
     }
 
+    /// Tira o foco dos campos de texto, para as teclas voltarem à linha do tempo.
+    func soltarFoco() { NSApp.keyWindow?.makeFirstResponder(nil) }
+
+    /// Teclas da linha do tempo. Funcionam sempre, menos enquanto se digita num campo.
+    private var monitorTeclas: Any?
+    func instalarTeclado() {
+        guard monitorTeclas == nil else { return }
+        monitorTeclas = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
+            guard let self else { return ev }
+            if let r = NSApp.keyWindow?.firstResponder as? NSTextView, r.isEditable { return ev }
+            let mods = ev.modifierFlags.intersection([.command, .option, .control])
+            guard mods.isEmpty || mods == [.command] && ev.charactersIgnoringModifiers == "b" else { return ev }
+            let quadro = 1.0 / Double(self.projeto.formato.fps)
+            let passo = ev.modifierFlags.contains(.shift) ? 1.0 : quadro
+            switch ev.keyCode {
+            case 49: self.tocarPausar()                                   // espaço
+            case 123: self.player.pause(); self.irPara(self.cabeca - passo) // ←  (⇧ = 1 s)
+            case 124: self.player.pause(); self.irPara(self.cabeca + passo) // →
+            case 115: self.irPara(0)                                      // Home
+            case 119: self.irPara(self.projeto.duracao)                   // End
+            case 51, 117: self.apagarSelecao()                            // Delete
+            case 53: self.selecao = nil                                   // Esc
+            default:
+                switch ev.charactersIgnoringModifiers?.lowercased() {
+                case "b": self.cortarNoCursor()
+                case "d": self.fusaoComAnterior(0.5)
+                case "=", "+": self.zoom = min(self.zoom * 1.5, 400)
+                case "-": self.zoom = max(self.zoom / 1.5, 1)
+                default: return ev
+                }
+            }
+            return nil
+        }
+    }
+
     var pasta: URL { url?.deletingLastPathComponent() ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies") }
 
     var clipeSelecionado: (trilha: Int, clipe: Int)? {
@@ -117,6 +152,12 @@ final class Estado: ObservableObject {
     /// Corta o clipe selecionado (ou todos os clipes da trilha ativa sob o cursor) na posição do cursor.
     func cortarNoCursor() {
         let t = cabeca
+        let algum = projeto.trilhas.contains { tr in tr.clipes.contains { c in
+            c.inicio + 0.02 < t && t < c.fim - 0.02 && (selecao != nil ? c.id == selecao : tr.id == trilhaAtiva) } }
+        guard algum else {
+            mensagem = selecao != nil ? "O cursor vermelho não está sobre o clipe selecionado." : "Nada a cortar no cursor nesta trilha."
+            return
+        }
         mudar { p in
             for i in p.trilhas.indices {
                 let alvo = p.trilhas[i].clipes.indices.filter { j in
@@ -137,7 +178,7 @@ final class Estado: ObservableObject {
     }
 
     func apagarSelecao() {
-        guard let (i, j) = clipeSelecionado else { return }
+        guard let (i, j) = clipeSelecionado else { mensagem = "Selecione um clipe para apagar."; return }
         mudar { $0.trilhas[i].clipes.remove(at: j) }
         selecao = nil
     }

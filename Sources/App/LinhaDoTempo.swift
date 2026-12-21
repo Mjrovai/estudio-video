@@ -66,7 +66,7 @@ struct Cabecalho: View {
         .background(e.trilhaAtiva == trilha.id ? Color.accentColor.opacity(0.18) : Color(nsColor: .controlBackgroundColor))
         .overlay(alignment: .bottom) { Divider() }
         .contentShape(Rectangle())
-        .onTapGesture { e.trilhaAtiva = trilha.id; e.selecao = nil }
+        .onTapGesture { e.soltarFoco(); e.trilhaAtiva = trilha.id; e.selecao = nil }
         .contextMenu {
             Button("Apagar trilha", role: .destructive) { e.apagarTrilha(trilha.id) }
         }
@@ -94,7 +94,7 @@ struct Regua: View {
         .frame(width: largura, height: alturaRegua)
         .background(Color(nsColor: .controlBackgroundColor))
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { g in e.player.pause(); e.irPara(Double(g.location.x) / e.zoom) })
+        .gesture(DragGesture(minimumDistance: 0).onChanged { g in e.soltarFoco(); e.player.pause(); e.irPara(Double(g.location.x) / e.zoom) })
     }
 
     func rotuloTempo(_ t: Double) -> String {
@@ -113,8 +113,9 @@ struct Faixa: View {
         ZStack(alignment: .topLeading) {
             Rectangle().fill(e.trilhaAtiva == trilha.id ? Color.accentColor.opacity(0.05) : Color.clear)
                 .contentShape(Rectangle())
-                .onTapGesture {
-                    e.trilhaAtiva = trilha.id; e.selecao = nil
+                .onTapGesture(coordinateSpace: .named("faixa")) { p in
+                    e.soltarFoco(); e.trilhaAtiva = trilha.id; e.selecao = nil
+                    e.player.pause(); e.irPara(Double(p.x) / e.zoom)
                 }
             ForEach(trilha.clipes) { c in
                 ClipeVista(clipe: c, trilha: trilha)
@@ -158,7 +159,10 @@ struct ClipeVista: View {
         .contentShape(Rectangle())
         .offset(x: CGFloat(clipe.inicio * e.zoom), y: 3)
         .gesture(arraste(w))
-        .onTapGesture { e.selecao = clipe.id; e.trilhaAtiva = trilha.id }
+        .onTapGesture(coordinateSpace: .named("faixa")) { p in
+            e.soltarFoco(); e.selecao = clipe.id; e.trilhaAtiva = trilha.id
+            e.player.pause(); e.irPara(Double(p.x) / e.zoom)
+        }
         .help("\(clipe.rotulo)\n\(relogio(clipe.inicio)) – \(relogio(clipe.fim))")
     }
 
@@ -169,7 +173,7 @@ struct ClipeVista: View {
                     original.v = clipe
                     let local = g.startLocation.x - CGFloat(clipe.inicio * e.zoom)   // onde, no clipe, o toque começou
                     pegada.v = local < 7 ? .pontaEsquerda : (local > w - 7 ? .pontaDireita : .mover)
-                    e.selecao = clipe.id; e.trilhaAtiva = trilha.id
+                    e.soltarFoco(); e.selecao = clipe.id; e.trilhaAtiva = trilha.id
                     e.comecarArraste()
                 }
                 guard let o = original.v else { return }

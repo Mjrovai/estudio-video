@@ -49,6 +49,7 @@ struct EstudioApp: App {
                 .environmentObject(estado)
                 .frame(minWidth: 1000, minHeight: 640)
                 .onAppear {
+                    estado.instalarTeclado()
                     // Estudio caminho/projeto.json abre direto
                     if let a = CommandLine.arguments.dropFirst().first(where: { $0.hasSuffix(".json") }) {
                         estado.abrir(URL(fileURLWithPath: a))
