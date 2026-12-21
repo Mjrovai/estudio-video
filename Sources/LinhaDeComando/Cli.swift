@@ -45,11 +45,10 @@ final class Contador: @unchecked Sendable { var v = -1 }
             case "ouve-player":
                 // Mede o som como o player o toca (com o reforço do player), sem tocar nada: nível em janelas de 5 s.
                 let m = try await Montador.montar(p, pasta: pasta)
-                ReforcoNoPlayer.aplicar(m.audio, db: m.reforcoDB)
                 let r = try AVAssetReader(asset: m.composicao)
                 let faixas = try await m.composicao.loadTracks(withMediaType: .audio)
                 let o = AVAssetReaderAudioMixOutput(audioTracks: faixas, audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2])
-                o.audioMix = m.audio; r.add(o); r.startReading()
+                o.audioMix = VolumeNoPlayer.mistura(m); r.add(o); r.startReading()
                 var soma = [Double](repeating: 0, count: 1000), n = [Int](repeating: 0, count: 1000)
                 var i = 0
                 while let sb = o.copyNextSampleBuffer(), let bb = CMSampleBufferGetDataBuffer(sb) {
@@ -63,14 +62,15 @@ final class Contador: @unchecked Sendable { var v = -1 }
             case "toca-mudo":
                 // Toca no AVPlayer com o som desligado e diz se o tap do reforço rodou.
                 let m = try await Montador.montar(p, pasta: pasta)
-                ReforcoNoPlayer.aplicar(m.audio, db: m.reforcoDB)
-                let item = AVPlayerItem(asset: m.composicao); item.audioMix = m.audio
+                let item = AVPlayerItem(asset: m.composicao); item.audioMix = VolumeNoPlayer.mistura(m)
                 let pl = AVPlayer(playerItem: item); pl.isMuted = true
                 let t = Double(args.count > 2 ? args[2] : "0") ?? 0
                 await pl.seek(to: CMTime(seconds: t, preferredTimescale: 600))
                 pl.play()
-                for _ in 0..<6 { try await Task.sleep(for: .seconds(1)); print(String(format: "t=%.1f  quadros no tap %d  pico %.3f", pl.currentTime().seconds, ReforcoNoPlayer.quadros, ReforcoNoPlayer.pico)) }
+                for _ in 0..<6 { try await Task.sleep(for: .seconds(1)); print(String(format: "t=%.1f  quadros no tap %d  pico %.3f", pl.currentTime().seconds, VolumeNoPlayer.quadros, VolumeNoPlayer.pico)) }
                 pl.pause()
+                let t0 = Int(t)
+                for k in t0..<(t0 + 6) { print(String(format: "%3d s  %6.1f dB", k, 10 * log10(VolumeNoPlayer.porSegundo[k] / 96000 + 1e-12))) }
             default: uso()
             }
         } catch {

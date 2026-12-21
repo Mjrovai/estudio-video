@@ -22,6 +22,8 @@ public struct Montagem: @unchecked Sendable {
     /// O mixer só abaixa o volume: com clipes acima de 0 dB, a mistura sai abaixada por este tanto
     /// e a exportação devolve o ganho depois (no player, tudo soa mais baixo por igual).
     public let reforcoDB: Double
+    /// Para o player: cada faixa de som com seus trechos de volume (abaixados pelo reforço, como na mistura).
+    public let envelopes: [(AVMutableCompositionTrack, [(Double, Double, Float, Float)])]
 }
 
 func tempo(_ s: Double) -> CMTime { CMTime(seconds: s, preferredTimescale: 48_000) }
@@ -55,6 +57,7 @@ public enum Montador {
 
         var naImagem: [ClipeNaRaia] = []
         var rampas: [(AVMutableAudioMixInputParameters, [(Double, Double, Float, Float)])] = []
+        var faixasSom: [AVMutableCompositionTrack] = []
         let render = CGSize(width: p.formato.largura, height: p.formato.altura)
 
         for (ti, tr) in p.trilhas.enumerated() {
@@ -92,7 +95,7 @@ public enum Montador {
                 var raia = raiasA.firstIndex { $0.1 <= c.inicio + 1e-6 }
                 if raia == nil {
                     guard let nova = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { continue }
-                    rampas.append((AVMutableAudioMixInputParameters(track: nova), []))
+                    rampas.append((AVMutableAudioMixInputParameters(track: nova), [])); faixasSom.append(nova)
                     raiasA.append((nova, -.infinity, rampas.count - 1)); raia = raiasA.count - 1
                 }
                 try raiasA[raia!].0.insertTimeRange(faixa, of: fa, at: onde)
@@ -113,7 +116,8 @@ public enum Montador {
             vc = v
         }
         let mix = AVMutableAudioMix(); mix.inputParameters = parametros
-        return Montagem(composicao: comp, video: vc, audio: parametros.isEmpty ? nil : mix, duracao: dur, reforcoDB: reforco)
+        return Montagem(composicao: comp, video: vc, audio: parametros.isEmpty ? nil : mix, duracao: dur, reforcoDB: reforco,
+                        envelopes: Array(zip(faixasSom, rampas.map(\.1))))
     }
 
     /// Trechos de volume de um clipe: (início, fim, volume no início, volume no fim), com as rampas de entrada e saída.

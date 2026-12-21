@@ -134,9 +134,8 @@ final class Estado: ObservableObject {
                 if Task.isCancelled { return }
                 let item = AVPlayerItem(asset: m.composicao)
                 item.videoComposition = m.video
-                ReforcoNoPlayer.aplicar(m.audio, db: m.reforcoDB)
+                item.audioMix = VolumeNoPlayer.mistura(m)
                 reforcoPlayer = m.reforcoDB
-                item.audioMix = m.audio
                 let taxa = player.rate
                 player.replaceCurrentItem(with: item)
                 await player.seek(to: CMTime(seconds: cabeca, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
@@ -153,17 +152,18 @@ final class Estado: ObservableObject {
         player.seek(to: CMTime(seconds: cabeca, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
-    /// Com algum clipe acima de 0 dB, confere se o player está mesmo aplicando o reforço e diz na barra.
+    /// Confere se o player está aplicando o volume dos clipes (pelo tap) e avisa na barra se não estiver.
     func conferirReforco() {
-        guard reforcoPlayer > 0.01 else { return }
-        let antes = ReforcoNoPlayer.quadros
+        let antes = VolumeNoPlayer.quadros
+        VolumeNoPlayer.pico = 0
         Task {
             try? await Task.sleep(for: .seconds(1.5))
             guard player.rate != 0 else { return }
-            mensagem = ReforcoNoPlayer.quadros > antes
-                ? String(format: "Player com reforço de +%.1f dB ativo (pico %.0f%% do máximo).", reforcoPlayer, min(100, ReforcoNoPlayer.pico * 100))
-                : "Atenção: o reforço de volume não está agindo no player (só na exportação)."
-            ReforcoNoPlayer.pico = 0
+            if VolumeNoPlayer.quadros == antes {
+                mensagem = "Atenção: o player não está aplicando o volume dos clipes (a exportação aplica)."
+            } else if VolumeNoPlayer.pico > 1 {
+                mensagem = "O som está passando do máximo aqui: no player pode distorcer; na exportação o app segura o pico."
+            }
         }
     }
 
