@@ -26,6 +26,10 @@ final class Delegado: NSObject, NSApplicationDelegate {
         w.contentView = NSHostingView(rootView: JanelaPrincipal().environmentObject(estado))
         w.makeKeyAndOrderFront(nil); janelaTeste = w
         let espera = amb["ESTUDIO_ESPERA"].flatMap(Double.init) ?? 5
+        // ESTUDIO_PULA=300,0: depois de aberta a janela, leva o cursor a esses tempos, um por segundo (testa a rolagem)
+        for (k, t) in (amb["ESTUDIO_PULA"] ?? "").split(separator: ",").compactMap({ Double($0) }).enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(k)) { estado.irPara(t) }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + espera) {
             if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                 v.cacheDisplay(in: v.bounds, to: rep)
@@ -52,6 +56,37 @@ final class Delegado: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
+
+    /// ⌘Q com mudanças não salvas: pergunta antes de sair.
+    func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated { (estado?.confirmarDescarte() ?? true) ? .terminateNow : .terminateCancel }
+    }
+
+    /// Botão vermelho da janela: a mesma pergunta, antes de a janela sumir.
+    let guarda = GuardaJanela()
+    @MainActor func protegerJanela() {
+        guard let w = NSApp.windows.first(where: { $0.canBecomeMain && !($0.delegate is GuardaJanela) }) else { return }
+        guarda.original = w.delegate
+        guarda.estado = estado
+        w.delegate = guarda
+    }
+}
+
+/// Fica no lugar do delegado da janela (o do SwiftUI): pergunta se salva ao fechar e repassa todo o resto ao original.
+final class GuardaJanela: NSObject, NSWindowDelegate {
+    weak var original: NSWindowDelegate?
+    weak var estado: Estado?
+    override func responds(to s: Selector!) -> Bool { super.responds(to: s) || (original?.responds(to: s) ?? false) }
+    override func forwardingTarget(for s: Selector!) -> Any? { original }
+    func windowShouldClose(_ w: NSWindow) -> Bool {
+        let ok = MainActor.assumeIsolated { () -> Bool in
+            guard let e = estado else { return true }
+            if !e.confirmarDescarte() { return false }
+            e.modificado = false        // já perguntou: não pergunta de novo ao sair
+            return true
+        }
+        return ok && (original?.windowShouldClose?(w) ?? true)
+    }
 }
 
 @main
@@ -67,6 +102,7 @@ struct EstudioApp: App {
                 .onAppear {
                     estado.instalarTeclado()
                     delegado.estado = estado
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { delegado.protegerJanela() }
                     // Estudio caminho/projeto.json abre direto
                     if let u = delegado.pendente { delegado.pendente = nil; estado.abrir(u) }
                     else if let a = CommandLine.arguments.dropFirst().first(where: { $0.hasSuffix(".json") }) {
@@ -99,12 +135,17 @@ struct EstudioApp: App {
                 Button("Recuar 1 quadro  (←, com ⇧ 1 s)") { estado.irPara(estado.cabeca - 1.0 / Double(estado.projeto.formato.fps)) }
                 Button("Avançar 1 quadro  (→, com ⇧ 1 s)") { estado.irPara(estado.cabeca + 1.0 / Double(estado.projeto.formato.fps)) }
                 Divider()
-                Button("Dividir clipe no cursor  (⌘B)") { estado.cortarNoCursor() }
+                Button("Dividir clipe em dois no cursor  (⌘B)") { estado.cortarNoCursor() }
                 Button("Separar o som  (⌥⌘B)") { estado.separarSom() }
                 Button("Aparar até o cursor  (⌥/)") { estado.aparar() }
                 Button("Duplicar  (⌘D)") { estado.duplicar() }
                 Button("Apagar clipe  (Delete)") { estado.apagarSelecao() }.disabled(estado.selecao == nil)
                 Button("Fusão com o clipe anterior, 0,5 s  (⌘T)") { estado.fusaoComAnterior(0.5) }.disabled(estado.selecao == nil)
+                Divider()
+                Button("Marcador no cursor  (M)") { estado.marcarNoCursor() }
+                Button("Marcador anterior  (⌥←)") { estado.irMarcador(proximo: false) }
+                Button("Próximo marcador  (⌥→)") { estado.irMarcador(proximo: true) }
+                Button("Tirar todos os marcadores") { estado.tirarTodosMarcadores() }.disabled(estado.projeto.marcadores.isEmpty)
                 Divider()
                 Button("Nova trilha de vídeo") { estado.adicionarTrilha(.video) }
                 Button("Nova trilha de áudio") { estado.adicionarTrilha(.audio) }

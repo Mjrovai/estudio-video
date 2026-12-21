@@ -56,7 +56,7 @@ struct Inspetor: View {
             ForEach(e.projeto.trilhas.filter { $0.tipo == tr.tipo }) { Text($0.nome).tag($0.id) }
         }
         HStack {
-            Button("Dividir no cursor") { e.cortarNoCursor() }
+            Button("Dividir em dois no cursor") { e.cortarNoCursor() }
             Button("Apagar", role: .destructive) { e.apagarSelecao() }
         }
     }

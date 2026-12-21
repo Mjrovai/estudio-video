@@ -11,6 +11,22 @@ struct LinhaDoTempo: View {
     @EnvironmentObject var e: Estado
 
     var largura: CGFloat { CGFloat(max(e.projeto.duracao + 30, 60) * e.zoom) }
+    @StateObject private var rolagem = Guarda<ScrollPosition>(ScrollPosition(edge: .leading))
+    @StateObject private var visivel = Guarda<CGRect>(.zero)       // parte da linha do tempo na tela (x e largura)
+
+    var alturaCursor: CGFloat { alturaRegua + alturaTrilha * CGFloat(e.projeto.trilhas.count) }
+
+    /// A linha do tempo acompanha o cursor: volta ao começo com ele e vira a página durante a reprodução.
+    func seguir(_ t: Double) {
+        let v = visivel.v
+        guard v.width > 50 else { return }
+        let x = CGFloat(t * e.zoom)
+        if x < v.minX + 2 {
+            rolagem.v.scrollTo(x: max(0, x - v.width * 0.1))
+        } else if x > v.maxX - 30 {
+            rolagem.v.scrollTo(x: max(0, x - (e.tocando ? 40 : v.width * 0.5)))
+        }
+    }
 
     var body: some View {
         ScrollView(.vertical) {
@@ -32,13 +48,30 @@ struct LinhaDoTempo: View {
                             }
                             ZonaTrilhaNova(largura: largura)
                         }
+                        // marcadores: linha tracejada laranja e uma bandeirinha na régua
+                        ForEach(Array(e.projeto.marcadores.enumerated()), id: \.offset) { _, m in
+                            LinhaMarcador().frame(width: 1.5, height: alturaCursor)
+                                .offset(x: CGFloat(m * e.zoom))
+                                .allowsHitTesting(false)
+                            Bandeira(t: m).offset(x: CGFloat(m * e.zoom) - 1, y: alturaRegua - 12)
+                        }
                         // cursor de reprodução
                         Rectangle().fill(Color.red).frame(width: 1.5)
-                            .frame(height: alturaRegua + alturaTrilha * CGFloat(e.projeto.trilhas.count))
+                            .frame(height: alturaCursor)
                             .offset(x: CGFloat(e.cabeca * e.zoom))
                             .allowsHitTesting(false)
                     }
                     .frame(width: largura, alignment: .leading)
+                }
+                .scrollPosition($rolagem.v)
+                .onScrollGeometryChange(for: CGRect.self, of: { g in
+                    CGRect(x: g.contentOffset.x, y: 0, width: g.containerSize.width, height: 1)
+                }) { _, n in visivel.v = n }
+                .onChange(of: e.cabeca) { _, t in seguir(t) }
+                .onChange(of: e.zoom) { _, _ in
+                    // depois do zoom, o cursor fica no meio da tela
+                    let v = visivel.v
+                    if v.width > 50 { rolagem.v.scrollTo(x: max(0, CGFloat(e.cabeca * e.zoom) - v.width / 2)) }
                 }
             }
         }
@@ -83,6 +116,7 @@ struct Cabecalho: View {
 struct Regua: View {
     @EnvironmentObject var e: Estado
     let largura: CGFloat
+    @StateObject private var mouse = Guarda<Double>(0)   // tempo sob o mouse (para "pôr marcador aqui")
     var body: some View {
         Canvas { ctx, size in
             // passo das marcas conforme o zoom
@@ -102,6 +136,8 @@ struct Regua: View {
         .background(Color(nsColor: .controlBackgroundColor))
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onChanged { g in e.soltarFoco(); e.player.pause(); e.irPara(Double(g.location.x) / e.zoom) })
+        .onContinuousHover { f in if case .active(let p) = f { mouse.v = Double(p.x) / e.zoom } }
+        .contextMenu { MenuMarcadores(aqui: mouse.v) }
     }
 
     func rotuloTempo(_ t: Double) -> String {
@@ -116,6 +152,7 @@ struct Faixa: View {
     let trilha: Trilha
     let largura: CGFloat
     @StateObject private var alvo = Guarda<Bool>(false)
+    @StateObject private var mouse = Guarda<Double>(0)
     func soltar(_ urls: [URL], em t: Double, trilha id: String?) { soltarMidias(e, urls, em: t, trilha: id) }
 
     var body: some View {
@@ -132,6 +169,7 @@ struct Faixa: View {
         }
         .frame(width: largura, height: alturaTrilha)
         .coordinateSpace(name: "faixa")
+        .onContinuousHover(coordinateSpace: .named("faixa")) { f in if case .active(let p) = f { mouse.v = Double(p.x) / e.zoom } }
         .overlay { if alvo.v { Rectangle().strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false) } }
         .dropDestination(for: URL.self) { urls, ponto in
             soltar(urls, em: Double(ponto.x) / e.zoom, trilha: trilha.id); return true
@@ -142,6 +180,8 @@ struct Faixa: View {
             Divider()
             Button("Nova trilha de vídeo") { e.novaTrilha(.video, perto: trilha.id) }
             Button("Nova trilha de áudio") { e.novaTrilha(.audio, perto: trilha.id) }
+            Divider()
+            MenuMarcadores(aqui: mouse.v)
         }
         .overlay(alignment: .bottom) { Divider() }
         .opacity(trilha.muda ? 0.45 : 1)
@@ -295,7 +335,7 @@ struct ClipeVista: View {
 
     /// Ímã: gruda no cursor e nas pontas dos outros clipes quando chega a 8 pixels.
     func ima(_ t: Double, fim d: Double, trilha: Trilha) -> Double {
-        var alvos = [0, e.cabeca]
+        var alvos = [0, e.cabeca] + e.projeto.marcadores
         for tr in e.projeto.trilhas { for c in tr.clipes where c.id != clipe.id { alvos.append(c.inicio); alvos.append(c.fim) } }
         let tol = 8 / e.zoom
         for a in alvos {
@@ -340,12 +380,13 @@ struct MenuClipe: View {
         Button("Duplicar") { sel(); e.duplicar() }.keyboardShortcut("d")
         Button("Apagar") { sel(); e.apagarSelecao() }.keyboardShortcut(.delete, modifiers: [])
         Divider()
-        Button("Dividir clipe no cursor") { sel(); e.cortarNoCursor() }.keyboardShortcut("b")
+        Button("Dividir em dois no cursor") { sel(); e.cortarNoCursor() }.keyboardShortcut("b")
         if trilha.tipo == .video {
             Button("Separar o som") { sel(); e.separarSom() }.keyboardShortcut("b", modifiers: [.command, .option])
         }
         Button("Aparar até o cursor") { sel(); e.aparar() }.keyboardShortcut("/", modifiers: [.option])
         Button("Mover para uma trilha nova") { e.moverParaTrilhaNova(clipe.id, de: trilha.id) }
+        Button("Marcador no cursor") { e.marcarNoCursor() }.keyboardShortcut("m", modifiers: [])
         Divider()
         if trilha.tipo == .video {
             Button("Fusão com o clipe anterior") { sel(); e.fusaoComAnterior(0.5) }.keyboardShortcut("t")
@@ -357,5 +398,48 @@ struct MenuClipe: View {
     func mudarClipe(_ p: inout Projeto, _ f: (inout Clipe) -> Void) {
         guard let i = p.trilhas.firstIndex(where: { $0.id == trilha.id }), let j = p.trilhas[i].clipes.firstIndex(where: { $0.id == clipe.id }) else { return }
         f(&p.trilhas[i].clipes[j])
+    }
+}
+
+/// Linha tracejada laranja de um marcador.
+struct LinhaMarcador: View {
+    var body: some View {
+        GeometryReader { g in
+            Path { p in p.move(to: CGPoint(x: g.size.width / 2, y: 0)); p.addLine(to: CGPoint(x: g.size.width / 2, y: g.size.height)) }
+                .stroke(Color.orange, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+        }
+    }
+}
+
+/// Bandeirinha do marcador na régua: clique leva o cursor até ele; botão direito tira.
+struct Bandeira: View {
+    @EnvironmentObject var e: Estado
+    let t: Double
+    var body: some View {
+        Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: 10, y: 0)); p.addLine(to: CGPoint(x: 10, y: 7)); p.addLine(to: CGPoint(x: 0, y: 12)); p.closeSubpath() }
+            .fill(Color.orange)
+            .frame(width: 10, height: 12)
+            .contentShape(Rectangle())
+            .onTapGesture { e.soltarFoco(); e.player.pause(); e.irPara(t) }
+            .help("Marcador em \(relogio(t, fps: e.projeto.formato.fps)): clique para levar o cursor até aqui")
+            .contextMenu {
+                Button("Levar o cursor até aqui") { e.player.pause(); e.irPara(t) }
+                Button("Tirar este marcador") { e.tirarMarcador(t) }
+            }
+    }
+}
+
+/// Itens de marcador nos menus do botão direito (régua e trilhas).
+struct MenuMarcadores: View {
+    @EnvironmentObject var e: Estado
+    let aqui: Double
+    var body: some View {
+        Button("Pôr marcador aqui") { e.marcar(aqui) }
+        Button("Marcador no cursor") { e.marcarNoCursor() }.keyboardShortcut("m", modifiers: [])
+        if !e.projeto.marcadores.isEmpty {
+            Button("Marcador anterior") { e.irMarcador(proximo: false) }.keyboardShortcut(.leftArrow, modifiers: [.option])
+            Button("Próximo marcador") { e.irMarcador(proximo: true) }.keyboardShortcut(.rightArrow, modifiers: [.option])
+            Button("Tirar todos os marcadores") { e.tirarTodosMarcadores() }
+        }
     }
 }

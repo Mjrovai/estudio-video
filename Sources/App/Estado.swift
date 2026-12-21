@@ -66,6 +66,8 @@ final class Estado: ObservableObject {
             case ([.command], "t"): self.fusaoComAnterior(0.5)
             case ([.command], "d"): self.duplicar()
             case ([.option], "/"), ([.option], "÷"): self.aparar()
+            case ([.option], _) where ev.keyCode == 123: self.irMarcador(proximo: false)   // ⌥←
+            case ([.option], _) where ev.keyCode == 124: self.irMarcador(proximo: true)    // ⌥→
             case ([], _):
                 switch ev.keyCode {
                 case 49: self.tocarPausar()                                     // espaço
@@ -78,6 +80,7 @@ final class Estado: ObservableObject {
                 default:
                     switch tecla {
                     case "b": self.cortarNoCursor()
+                    case "m": self.marcarNoCursor()
                     case "=", "+": self.zoom = min(self.zoom * 1.5, 400)
                     case "-": self.zoom = max(self.zoom / 1.5, 1)
                     default: return ev
@@ -146,6 +149,36 @@ final class Estado: ObservableObject {
                 mensagem = error.localizedDescription
             }
         }
+    }
+
+    // MARK: marcadores
+
+    /// Liga ou desliga um marcador no cursor (M).
+    func marcarNoCursor() {
+        let tol = 1.0 / Double(projeto.formato.fps)
+        if let m = projeto.marcadores.first(where: { abs($0 - cabeca) < tol }) { tirarMarcador(m) } else { marcar(cabeca) }
+    }
+
+    func marcar(_ t: Double) {
+        let t = max(0, t)
+        mudar { p in p.marcadores.append(t); p.marcadores.sort() }
+        mensagem = "Marcador em \(relogio(t, fps: projeto.formato.fps)). ⌥← e ⌥→ pulam de um marcador a outro."
+    }
+
+    func tirarMarcador(_ t: Double) {
+        mudar { p in p.marcadores.removeAll { abs($0 - t) < 0.0001 } }
+    }
+
+    func tirarTodosMarcadores() {
+        guard !projeto.marcadores.isEmpty else { return }
+        mudar { p in p.marcadores.removeAll() }
+    }
+
+    func irMarcador(proximo: Bool) {
+        let tol = 0.5 / Double(projeto.formato.fps)
+        let alvo = proximo ? projeto.marcadores.first { $0 > cabeca + tol } : projeto.marcadores.last { $0 < cabeca - tol }
+        guard let t = alvo else { mensagem = proximo ? "Não há marcador depois do cursor." : "Não há marcador antes do cursor."; return }
+        player.pause(); irPara(t)
     }
 
     func irPara(_ t: Double) {
@@ -481,8 +514,9 @@ final class Estado: ObservableObject {
     func confirmarDescarte() -> Bool {
         guard modificado else { return true }
         let a = NSAlert()
-        a.messageText = "Salvar as mudanças em \(projeto.nome)?"
-        a.addButton(withTitle: "Salvar"); a.addButton(withTitle: "Cancelar"); a.addButton(withTitle: "Descartar")
+        a.messageText = "Salvar as mudanças em \(url?.deletingLastPathComponent().lastPathComponent ?? projeto.nome)?"
+        a.informativeText = "Se não salvar, as mudanças feitas desde a última vez que salvou se perdem."
+        a.addButton(withTitle: "Salvar"); a.addButton(withTitle: "Cancelar"); a.addButton(withTitle: "Não salvar")
         switch a.runModal() {
         case .alertFirstButtonReturn: return salvar()
         case .alertThirdButtonReturn: return true

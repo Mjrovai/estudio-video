@@ -9,12 +9,14 @@ public struct Projeto: Codable, Equatable, Sendable {
     public var trilhas: [Trilha] = []
     /// A biblioteca: mídias importadas, ainda fora ou já dentro da linha do tempo.
     public var midias: [String] = []
+    /// Marcadores na linha do tempo (segundos): só referência para a edição, não aparecem no vídeo.
+    public var marcadores: [Double] = []
 
     public init(nome: String, formato: Formato = Formato(), trilhas: [Trilha] = [], midias: [String] = []) {
         self.nome = nome; self.formato = formato; self.trilhas = trilhas; self.midias = midias
     }
 
-    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias }
+    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         versao = try c.decodeIfPresent(Int.self, forKey: .versao) ?? 1
@@ -22,6 +24,7 @@ public struct Projeto: Codable, Equatable, Sendable {
         formato = try c.decodeIfPresent(Formato.self, forKey: .formato) ?? Formato()
         trilhas = try c.decodeIfPresent([Trilha].self, forKey: .trilhas) ?? []
         midias = try c.decodeIfPresent([String].self, forKey: .midias) ?? []
+        marcadores = try c.decodeIfPresent([Double].self, forKey: .marcadores) ?? []
     }
 
     /// Todas as mídias do projeto: as da biblioteca e as usadas nos clipes, sem repetir.
