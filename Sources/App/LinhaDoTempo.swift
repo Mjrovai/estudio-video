@@ -19,6 +19,7 @@ struct LinhaDoTempo: View {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: alturaRegua)
                     ForEach(e.projeto.trilhas) { t in Cabecalho(trilha: t) }
+                    Color.clear.frame(height: alturaTrilha)
                 }
                 .frame(width: larguraCabecalho)
                 Divider()
@@ -26,7 +27,10 @@ struct LinhaDoTempo: View {
                     ZStack(alignment: .topLeading) {
                         VStack(spacing: 0) {
                             Regua(largura: largura)
-                            ForEach(e.projeto.trilhas) { t in Faixa(trilha: t, largura: largura) }
+                            ForEach(e.projeto.trilhas) { t in
+                                Faixa(trilha: t, largura: largura).zIndex(e.arrastandoDe == t.id ? 1 : 0)
+                            }
+                            ZonaTrilhaNova(largura: largura)
                         }
                         // cursor de reprodução
                         Rectangle().fill(Color.red).frame(width: 1.5)
@@ -68,6 +72,9 @@ struct Cabecalho: View {
         .contentShape(Rectangle())
         .onTapGesture { e.soltarFoco(); e.trilhaAtiva = trilha.id; e.selecao = nil }
         .contextMenu {
+            Button("Nova trilha de vídeo") { e.novaTrilha(.video, perto: trilha.id) }
+            Button("Nova trilha de áudio") { e.novaTrilha(.audio, perto: trilha.id) }
+            Divider()
             Button("Apagar trilha", role: .destructive) { e.apagarTrilha(trilha.id) }
         }
     }
@@ -108,6 +115,8 @@ struct Faixa: View {
     @EnvironmentObject var e: Estado
     let trilha: Trilha
     let largura: CGFloat
+    @StateObject private var alvo = Guarda<Bool>(false)
+    func soltar(_ urls: [URL], em t: Double, trilha id: String?) { soltarMidias(e, urls, em: t, trilha: id) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -123,12 +132,59 @@ struct Faixa: View {
         }
         .frame(width: largura, height: alturaTrilha)
         .coordinateSpace(name: "faixa")
+        .overlay { if alvo.v { Rectangle().strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false) } }
+        .dropDestination(for: URL.self) { urls, ponto in
+            soltar(urls, em: Double(ponto.x) / e.zoom, trilha: trilha.id); return true
+        } isTargeted: { alvo.v = $0 }
         .contextMenu {
             Button("Colar no cursor") { e.trilhaAtiva = trilha.id; e.colar() }.keyboardShortcut("v")
             Button(e.tocando ? "Pausar" : "Tocar") { e.tocarPausar() }.keyboardShortcut(.space, modifiers: [])
+            Divider()
+            Button("Nova trilha de vídeo") { e.novaTrilha(.video, perto: trilha.id) }
+            Button("Nova trilha de áudio") { e.novaTrilha(.audio, perto: trilha.id) }
         }
         .overlay(alignment: .bottom) { Divider() }
         .opacity(trilha.muda ? 0.45 : 1)
+    }
+}
+
+/// Mídias soltas na linha do tempo (da biblioteca ou do Finder): uma depois da outra, a partir de t.
+@MainActor func soltarMidias(_ e: Estado, _ urls: [URL], em t: Double, trilha id: String?) {
+    Task {
+        var t = max(0, t)
+        for u in urls where u.pathExtension.lowercased() != "json" {
+            let a = e.caminho(u)
+            await e.colocar(a, trilha: id, em: t)
+            t += await e.duracao(a)
+        }
+    }
+}
+
+/// Faixa vazia embaixo das trilhas: soltar uma mídia aqui cria uma trilha nova.
+struct ZonaTrilhaNova: View {
+    @EnvironmentObject var e: Estado
+    let largura: CGFloat
+    @StateObject private var alvo = Guarda<Bool>(false)
+    var body: some View {
+        ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 4)
+                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                .foregroundStyle(alvo.v ? Color.accentColor : Color.secondary.opacity(0.4))
+                .background(alvo.v ? Color.accentColor.opacity(0.1) : Color.clear)
+            Text("Solte uma mídia aqui para criar uma trilha nova  ·  botão direito: nova trilha")
+                .font(.caption).foregroundStyle(.secondary).padding(.leading, 10)
+                .offset(x: max(0, CGFloat(e.cabeca * e.zoom) - 300))
+        }
+        .padding(3)
+        .frame(width: largura, height: alturaTrilha)
+        .contentShape(Rectangle())
+        .dropDestination(for: URL.self) { urls, ponto in
+            soltarMidias(e, urls, em: Double(ponto.x) / e.zoom, trilha: nil); return true
+        } isTargeted: { alvo.v = $0 }
+        .contextMenu {
+            Button("Nova trilha de vídeo") { e.novaTrilha(.video) }
+            Button("Nova trilha de áudio") { e.novaTrilha(.audio) }
+        }
     }
 }
 
@@ -140,6 +196,7 @@ struct ClipeVista: View {
     let trilha: Trilha
     @StateObject private var original = Guarda<Clipe?>(nil)
     @StateObject private var pegada = Guarda<Pegada>(.mover)
+    @StateObject private var linhas = Guarda<Int>(0)     // quantas trilhas para cima (−) ou para baixo (+)
 
     var selecionado: Bool { e.selecao == clipe.id }
     var cor: Color { trilha.tipo == .video ? Color(red: 0.30, green: 0.45, blue: 0.75) : Color(red: 0.25, green: 0.58, blue: 0.45) }
@@ -148,7 +205,7 @@ struct ClipeVista: View {
         let w = max(2, CGFloat(clipe.duracao * e.zoom))
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 4).fill(cor.opacity(0.85))
-            if trilha.tipo == .audio || w > 40 {
+            if tipoMidia(clipe.arquivo) != .imagem && (trilha.tipo == .audio || w > 40) {
                 OndaVista(clipe: clipe, pasta: e.pasta).padding(.top, 14).padding(.bottom, 2).opacity(0.7)
             }
             Fades(clipe: clipe, zoom: e.zoom).allowsHitTesting(false)
@@ -161,7 +218,9 @@ struct ClipeVista: View {
         .frame(width: w, height: alturaTrilha - 6)
         .clipShape(RoundedRectangle(cornerRadius: 4))
         .contentShape(Rectangle())
-        .offset(x: CGFloat(clipe.inicio * e.zoom), y: 3)
+        .opacity(linhas.v != 0 ? 0.8 : 1)
+        .shadow(radius: linhas.v != 0 ? 4 : 0)
+        .offset(x: CGFloat(clipe.inicio * e.zoom), y: 3 + CGFloat(linhas.v) * alturaTrilha)
         .gesture(arraste(w))
         .onTapGesture(coordinateSpace: .named("faixa")) { p in
             e.soltarFoco(); e.selecao = clipe.id; e.trilhaAtiva = trilha.id
@@ -183,6 +242,15 @@ struct ClipeVista: View {
                 }
                 guard let o = original.v else { return }
                 let dt = Double(g.translation.width) / e.zoom
+                if pegada.v == .mover {
+                    // para outra trilha do mesmo tipo (ou para a faixa de trilha nova, embaixo de todas)
+                    let i = e.projeto.trilhas.firstIndex { $0.id == trilha.id } ?? 0
+                    let n = Int((g.translation.height / alturaTrilha).rounded())
+                    let alvo = i + n
+                    let ok = alvo == e.projeto.trilhas.count || (e.projeto.trilhas.indices.contains(alvo) && e.projeto.trilhas[alvo].tipo == trilha.tipo)
+                    linhas.v = ok ? n : 0
+                    e.arrastandoDe = trilha.id
+                }
                 e.arrastar { p in
                     guard let i = p.trilhas.firstIndex(where: { $0.id == trilha.id }),
                           let j = p.trilhas[i].clipes.firstIndex(where: { $0.id == clipe.id }) else { return }
@@ -195,7 +263,9 @@ struct ClipeVista: View {
                         let novo = min(o.fim - 0.05, max(o.inicio - o.de, ima(o.inicio + dt, fim: 0, trilha: p.trilhas[i])))
                         c.inicio = max(0, novo); c.de = o.de + (c.inicio - o.inicio); c.duracao = o.fim - c.inicio
                     case .pontaDireita:
-                        let fim = max(o.inicio + 0.05, ima(o.fim + dt, fim: 0, trilha: p.trilhas[i]))
+                        // não passa do fim do arquivo (imagens: até 10 minutos)
+                        let limite = tipoMidia(o.arquivo) == .imagem ? Imagens.duracaoMaxima : (e.duracoes[o.arquivo] ?? .infinity)
+                        let fim = min(o.inicio + limite - o.de, max(o.inicio + 0.05, ima(o.fim + dt, fim: 0, trilha: p.trilhas[i])))
                         c.duracao = fim - o.inicio
                     }
                     p.trilhas[i].clipes[j] = c
@@ -203,6 +273,22 @@ struct ClipeVista: View {
             }
             .onEnded { _ in
                 original.v = nil
+                let n = linhas.v
+                linhas.v = 0
+                e.arrastandoDe = nil
+                if n != 0, let i = e.projeto.trilhas.firstIndex(where: { $0.id == trilha.id }) {
+                    let alvo = i + n
+                    if alvo == e.projeto.trilhas.count {
+                        // embaixo de todas: trilha nova do mesmo tipo
+                        let nova = Trilha(nome: (trilha.tipo == .video ? "Vídeo " : "Áudio ") + "\(e.projeto.trilhas.filter { $0.tipo == trilha.tipo }.count + 1)", tipo: trilha.tipo)
+                        e.arrastar { p in p.trilhas.append(nova); Estado.passar(&p, clipe: clipe.id, de: trilha.id, para: nova.id) }
+                        e.trilhaAtiva = nova.id
+                    } else if e.projeto.trilhas.indices.contains(alvo) {
+                        let para = e.projeto.trilhas[alvo].id
+                        e.arrastar { p in Estado.passar(&p, clipe: clipe.id, de: trilha.id, para: para) }
+                        e.trilhaAtiva = para
+                    }
+                }
                 e.terminarArraste()
             }
     }
@@ -259,6 +345,7 @@ struct MenuClipe: View {
             Button("Separar o som") { sel(); e.separarSom() }.keyboardShortcut("b", modifiers: [.command, .option])
         }
         Button("Aparar até o cursor") { sel(); e.aparar() }.keyboardShortcut("/", modifiers: [.option])
+        Button("Mover para uma trilha nova") { e.moverParaTrilhaNova(clipe.id, de: trilha.id) }
         Divider()
         if trilha.tipo == .video {
             Button("Fusão com o clipe anterior") { sel(); e.fusaoComAnterior(0.5) }.keyboardShortcut("t")

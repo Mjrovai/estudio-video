@@ -8,6 +8,8 @@ struct JanelaPrincipal: View {
     var body: some View {
         VSplitView {
             HSplitView {
+                Biblioteca()
+                    .frame(minWidth: 180, idealWidth: 240, maxWidth: 420)
                 VStack(spacing: 0) {
                     Player(player: e.player)
                         .background(Color.black)
@@ -28,7 +30,8 @@ struct JanelaPrincipal: View {
                 for i in itens {
                     if let u = try? await i.loadItem(forTypeIdentifier: "public.file-url") as? Data, let url = URL(dataRepresentation: u, relativeTo: nil) { urls.append(url) }
                 }
-                if let j = urls.first(where: { $0.pathExtension == "json" }) { e.abrir(j) } else { await e.importar(urls) }
+                // projeto.json abre o projeto; outras mídias vão para a biblioteca
+                if let j = urls.first(where: { $0.pathExtension == "json" }) { if e.confirmarDescarte() { e.abrir(j) } } else { await e.importar(urls) }
             }
             return true
         }

@@ -7,9 +7,28 @@ public struct Projeto: Codable, Equatable, Sendable {
     public var nome: String
     public var formato: Formato = Formato()
     public var trilhas: [Trilha] = []
+    /// A biblioteca: mídias importadas, ainda fora ou já dentro da linha do tempo.
+    public var midias: [String] = []
 
-    public init(nome: String, formato: Formato = Formato(), trilhas: [Trilha] = []) {
-        self.nome = nome; self.formato = formato; self.trilhas = trilhas
+    public init(nome: String, formato: Formato = Formato(), trilhas: [Trilha] = [], midias: [String] = []) {
+        self.nome = nome; self.formato = formato; self.trilhas = trilhas; self.midias = midias
+    }
+
+    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        versao = try c.decodeIfPresent(Int.self, forKey: .versao) ?? 1
+        nome = try c.decode(String.self, forKey: .nome)
+        formato = try c.decodeIfPresent(Formato.self, forKey: .formato) ?? Formato()
+        trilhas = try c.decodeIfPresent([Trilha].self, forKey: .trilhas) ?? []
+        midias = try c.decodeIfPresent([String].self, forKey: .midias) ?? []
+    }
+
+    /// Todas as mídias do projeto: as da biblioteca e as usadas nos clipes, sem repetir.
+    public var todasAsMidias: [String] {
+        var vistos = Set<String>(), r: [String] = []
+        for a in midias + trilhas.flatMap({ $0.clipes.map(\.arquivo) }) where vistos.insert(a).inserted { r.append(a) }
+        return r
     }
 
     /// Fim do último clipe (duração do vídeo exportado).
@@ -112,7 +131,18 @@ public func ganho(_ db: Double) -> Float { db <= -80 ? 0 : Float(min(1, pow(10, 
 
 public extension Projeto {
     /// Resolve o caminho de um clipe em relação à pasta do projeto.
-    func url(de clipe: Clipe, pasta: URL) -> URL {
-        clipe.arquivo.hasPrefix("/") ? URL(fileURLWithPath: clipe.arquivo) : pasta.appendingPathComponent(clipe.arquivo)
+    func url(de clipe: Clipe, pasta: URL) -> URL { Projeto.url(clipe.arquivo, pasta: pasta) }
+    static func url(_ arquivo: String, pasta: URL) -> URL {
+        arquivo.hasPrefix("/") ? URL(fileURLWithPath: arquivo) : pasta.appendingPathComponent(arquivo)
+    }
+}
+
+/// Que tipo de mídia é um arquivo, pela extensão.
+public enum TipoMidia: Sendable { case video, imagem, som }
+public func tipoMidia(_ arquivo: String) -> TipoMidia {
+    switch (arquivo as NSString).pathExtension.lowercased() {
+    case "png", "jpg", "jpeg", "heic", "heif", "tif", "tiff", "gif", "bmp", "webp": return .imagem
+    case "wav", "mp3", "m4a", "aac", "aif", "aiff", "caf", "flac": return .som
+    default: return .video
     }
 }

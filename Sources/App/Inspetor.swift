@@ -86,7 +86,7 @@ struct Inspetor: View {
             Button("+ Vídeo") { e.adicionarTrilha(.video) }
             Button("+ Áudio") { e.adicionarTrilha(.audio) }
         }
-        Text("Arraste arquivos para a janela, ou ⌘I, para colocá-los na trilha ativa a partir do cursor.")
+        Text("Importe mídias para a biblioteca (⌘I ou arrastando do Finder) e arraste-as para uma trilha. Um clipe muda de trilha se você o arrastar para cima ou para baixo.")
             .font(.caption).foregroundStyle(.secondary)
     }
 

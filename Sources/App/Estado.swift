@@ -17,6 +17,7 @@ final class Estado: ObservableObject {
     @Published var exportando: Double?
     @Published var mensagem: String?
     var reforcoPlayer: Double = 0
+    @Published var arrastandoDe: String?       // trilha do clipe sendo arrastado (fica por cima das outras)
     @Published var modificado = false
 
     let player = AVPlayer()
@@ -314,32 +315,110 @@ final class Estado: ObservableObject {
     func importar() {
         let painel = NSOpenPanel()
         painel.allowsMultipleSelection = true
-        painel.allowedContentTypes = [.movie, .audio, .mpeg4Movie, .quickTimeMovie, .wav, .mp3]
-        painel.message = "Mídia a colocar na trilha ativa, a partir do cursor"
+        painel.allowedContentTypes = [.movie, .audio, .image, .mpeg4Movie, .quickTimeMovie, .wav, .mp3]
+        painel.message = "Mídias para a biblioteca (depois arraste para uma trilha)"
         guard painel.runModal() == .OK else { return }
         let urls = painel.urls
         Task { await importar(urls) }
     }
 
+    /// Põe as mídias na biblioteca (não na linha do tempo).
     func importar(_ urls: [URL]) async {
-        var novos: [(TipoTrilha, Clipe)] = []
-        var t = cabeca
+        var novos: [String] = []
         for u in urls {
-            let a = AVURLAsset(url: u)
-            guard let d = try? await a.load(.duration).seconds, d > 0 else { mensagem = "Não consegui abrir \(u.lastPathComponent)."; continue }
-            let temImagem = !((try? await a.loadTracks(withMediaType: .video)) ?? []).isEmpty
-            novos.append((temImagem ? .video : .audio, Clipe(arquivo: caminho(u), inicio: t, duracao: d)))
-            t += d
+            let a = caminho(u)
+            if projeto.todasAsMidias.contains(a) || novos.contains(a) { continue }
+            if tipoMidia(a) != .imagem {
+                let d = await duracao(a)
+                guard d > 0 else { mensagem = "Não consegui abrir \(u.lastPathComponent)."; continue }
+            }
+            novos.append(a)
         }
         guard !novos.isEmpty else { return }
+        mudar { $0.midias += novos }
+        mensagem = novos.count == 1 ? "Na biblioteca: \(URL(fileURLWithPath: novos[0]).lastPathComponent). Arraste para uma trilha."
+                                    : "\(novos.count) mídias na biblioteca. Arraste para uma trilha."
+    }
+
+    /// Duração de uma mídia (imagens: a duração padrão do clipe). Guardada para não abrir o arquivo de novo.
+    @Published var duracoes: [String: Double] = [:]
+    var temImagemCache: [String: Bool] = [:]
+    func duracao(_ arquivo: String) async -> Double {
+        if tipoMidia(arquivo) == .imagem { return Imagens.duracaoPadrao }
+        if let d = duracoes[arquivo] { return d }
+        let a = AVURLAsset(url: Projeto.url(arquivo, pasta: pasta))
+        let d = (try? await a.load(.duration).seconds) ?? 0
+        temImagemCache[arquivo] = !((try? await a.loadTracks(withMediaType: .video)) ?? []).isEmpty
+        duracoes[arquivo] = d
+        return d
+    }
+
+    /// Coloca uma mídia na linha do tempo: na trilha dada (ou numa trilha nova, se nil), a partir de t.
+    func colocar(_ arquivo: String, trilha id: String?, em t: Double) async {
+        let d = await duracao(arquivo)
+        guard d > 0 else { mensagem = "Não consegui abrir \(URL(fileURLWithPath: arquivo).lastPathComponent)."; return }
+        let tm = tipoMidia(arquivo)
+        let precisa: TipoTrilha = tm == .som || (tm == .video && temImagemCache[arquivo] == false) ? .audio : .video
+        var destino = id.flatMap { i in projeto.trilhas.first { $0.id == i } }
+        if let tr = destino, tr.tipo != precisa {
+            if tr.tipo == .audio && tm == .video { mensagem = "Vídeo numa trilha de áudio: entrou só o som dele." }
+            else { mensagem = precisa == .video ? "Imagem e vídeo vão numa trilha de vídeo: criei uma." : "Som vai numa trilha de áudio: criei uma."; destino = nil }
+        }
+        let c = Clipe(arquivo: arquivo, inicio: max(0, t), duracao: d)
+        let ondeID = destino?.id
+        let n = projeto.trilhas.filter { $0.tipo == precisa }.count + 1
+        let nova = Trilha(nome: precisa == .video ? "Vídeo \(n)" : "Áudio \(n)", tipo: precisa)
         mudar { p in
-            for (tipo, c) in novos {
-                let i = p.trilhas.firstIndex { $0.id == trilhaAtiva && $0.tipo == tipo } ?? p.trilhas.firstIndex { $0.tipo == tipo }
-                if let i { p.trilhas[i].clipes.append(c) }
-                else { p.trilhas.append(Trilha(nome: tipo == .video ? "Vídeo" : "Áudio", tipo: tipo, clipes: [c])) }
+            if !p.midias.contains(arquivo) { p.midias.append(arquivo) }   // fica na biblioteca mesmo se o clipe sair
+            if let ondeID, let i = p.trilhas.firstIndex(where: { $0.id == ondeID }) { p.trilhas[i].clipes.append(c) }
+            else {
+                var tr = nova; tr.clipes = [c]
+                if precisa == .video { p.trilhas.insert(tr, at: 0) } else { p.trilhas.append(tr) }
             }
         }
-        selecao = novos.last?.1.id
+        trilhaAtiva = ondeID ?? nova.id
+        selecao = c.id
+    }
+
+    /// Tira da biblioteca uma mídia que não está em uso.
+    func tirarDaBiblioteca(_ arquivo: String) {
+        mudar { $0.midias.removeAll { $0 == arquivo } }
+    }
+    func emUso(_ arquivo: String) -> Bool { projeto.trilhas.contains { $0.clipes.contains { $0.arquivo == arquivo } } }
+
+    /// Trilha nova ao lado de outra (vídeo: logo acima; áudio: logo abaixo).
+    func novaTrilha(_ tipo: TipoTrilha, perto de: String? = nil) {
+        let n = projeto.trilhas.filter { $0.tipo == tipo }.count + 1
+        let t = Trilha(nome: tipo == .video ? "Vídeo \(n)" : "Áudio \(n)", tipo: tipo)
+        mudar { p in
+            if let de, let i = p.trilhas.firstIndex(where: { $0.id == de }), p.trilhas[i].tipo == tipo {
+                p.trilhas.insert(t, at: tipo == .video ? i : i + 1)
+            } else if tipo == .video {
+                p.trilhas.insert(t, at: 0)
+            } else { p.trilhas.append(t) }
+        }
+        trilhaAtiva = t.id
+    }
+
+    /// Passa um clipe para outra trilha do mesmo tipo (dentro de um arraste ou de um mudar).
+    static func passar(_ p: inout Projeto, clipe id: String, de: String, para: String) {
+        guard let i = p.trilhas.firstIndex(where: { $0.id == de }), let k = p.trilhas.firstIndex(where: { $0.id == para }),
+              let j = p.trilhas[i].clipes.firstIndex(where: { $0.id == id }) else { return }
+        let c = p.trilhas[i].clipes.remove(at: j)
+        p.trilhas[k].clipes.append(c)
+    }
+
+    /// Menu: leva o clipe para uma trilha nova do mesmo tipo, no mesmo tempo.
+    func moverParaTrilhaNova(_ id: String, de: String) {
+        guard let tr = projeto.trilhas.first(where: { $0.id == de }) else { return }
+        let n = projeto.trilhas.filter { $0.tipo == tr.tipo }.count + 1
+        let t = Trilha(nome: tr.tipo == .video ? "Vídeo \(n)" : "Áudio \(n)", tipo: tr.tipo)
+        mudar { p in
+            guard let i = p.trilhas.firstIndex(where: { $0.id == de }) else { return }
+            p.trilhas.insert(t, at: tr.tipo == .video ? i : i + 1)
+            Estado.passar(&p, clipe: id, de: de, para: t.id)
+        }
+        trilhaAtiva = t.id; selecao = id
     }
 
     func novo() {
@@ -389,6 +468,7 @@ final class Estado: ObservableObject {
                 for i in p.trilhas.indices { for j in p.trilhas[i].clipes.indices where !p.trilhas[i].clipes[j].arquivo.hasPrefix("/") {
                     p.trilhas[i].clipes[j].arquivo = antiga.appendingPathComponent(p.trilhas[i].clipes[j].arquivo).standardizedFileURL.path
                 } }
+                p.midias = p.midias.map { $0.hasPrefix("/") ? $0 : antiga.appendingPathComponent($0).standardizedFileURL.path }
             }
             try p.gravar(destino)
             projeto = p; url = destino; modificado = false

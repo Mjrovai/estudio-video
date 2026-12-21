@@ -47,12 +47,14 @@ public enum Montador {
         let maior = p.trilhas.filter { $0.tipo == .audio || !$0.muda }.flatMap { t in t.clipes.map { $0.volumeDB + t.volumeDB } }.max() ?? 0
         let reforco = min(24, max(0, maior))
         var ativos: [URL: AVURLAsset] = [:]
-        func ativo(_ c: Clipe) throws -> AVURLAsset {
-            let u = p.url(de: c, pasta: pasta)
+        func ativo(_ c: Clipe) async throws -> AVURLAsset {
+            var u = p.url(de: c, pasta: pasta)
             if let a = ativos[u] { return a }
             guard FileManager.default.fileExists(atPath: u.path) else { throw ErroMontagem.arquivoFaltando(c.arquivo) }
+            let chave = u
+            if tipoMidia(c.arquivo) == .imagem { u = try await Imagens.video(de: u, largura: p.formato.largura, altura: p.formato.altura) }
             let a = AVURLAsset(url: u, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-            ativos[u] = a; return a
+            ativos[chave] = a; return a
         }
 
         var naImagem: [ClipeNaRaia] = []
@@ -67,7 +69,7 @@ public enum Montador {
             var fimAnterior = -Double.infinity
 
             for c in clipes {
-                let a = try ativo(c)
+                let a = try await ativo(c)
                 let faixa = CMTimeRange(start: tempo(c.de), duration: tempo(c.duracao))
                 let onde = tempo(c.inicio)
 
