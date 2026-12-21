@@ -22,6 +22,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
         if let s = amb["ESTUDIO_SELECIONA"].flatMap(Int.init), estado.projeto.trilhas.indices.contains(0) {
             let todos = estado.projeto.trilhas.flatMap(\.clipes); if todos.indices.contains(s) { estado.selecao = todos[s].id }
         }
+        if let k = amb["ESTUDIO_LEGENDA"].flatMap(Int.init), let ls = estado.legendasVistas, ls.itens.indices.contains(k) { estado.legendaSel = ls.itens[k].id }
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1500, height: 900), styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         w.contentView = NSHostingView(rootView: JanelaPrincipal().environmentObject(estado))
         w.makeKeyAndOrderFront(nil); janelaTeste = w
@@ -116,6 +117,8 @@ struct EstudioApp: App {
                 Button("Abrir…") { estado.abrir() }.keyboardShortcut("o")
                 Divider()
                 Button("Importar mídia…") { estado.importar() }.keyboardShortcut("i")
+                Button("Importar legendas (.srt)…") { estado.importarLegendas() }
+                Button("Exportar legendas (SRT e VTT)…") { estado.exportarLegendas() }.disabled(estado.projeto.legendas.isEmpty)
             }
             CommandGroup(replacing: .saveItem) {
                 Button("Salvar") { estado.salvar() }.keyboardShortcut("s")
@@ -146,6 +149,8 @@ struct EstudioApp: App {
                 Button("Marcador anterior  (⌥←)") { estado.irMarcador(proximo: false) }
                 Button("Próximo marcador  (⌥→)") { estado.irMarcador(proximo: true) }
                 Button("Tirar todos os marcadores") { estado.tirarTodosMarcadores() }.disabled(estado.projeto.marcadores.isEmpty)
+                Divider()
+                Button("Nova legenda no cursor") { estado.novaLegenda() }
                 Divider()
                 Button("Nova trilha de vídeo") { estado.adicionarTrilha(.video) }
                 Button("Nova trilha de áudio") { estado.adicionarTrilha(.audio) }

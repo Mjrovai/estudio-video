@@ -11,12 +11,16 @@ public struct Projeto: Codable, Equatable, Sendable {
     public var midias: [String] = []
     /// Marcadores na linha do tempo (segundos): só referência para a edição, não aparecem no vídeo.
     public var marcadores: [Double] = []
+    /// Legendas, uma lista por língua.
+    public var legendas: [Legendas] = []
+    /// Língua das legendas desenhadas no vídeo exportado (nil: nenhuma; os arquivos SRT/VTT saem sempre).
+    public var legendaQueimada: String?
 
     public init(nome: String, formato: Formato = Formato(), trilhas: [Trilha] = [], midias: [String] = []) {
         self.nome = nome; self.formato = formato; self.trilhas = trilhas; self.midias = midias
     }
 
-    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores }
+    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, legendaQueimada = "legenda_queimada" }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         versao = try c.decodeIfPresent(Int.self, forKey: .versao) ?? 1
@@ -25,6 +29,8 @@ public struct Projeto: Codable, Equatable, Sendable {
         trilhas = try c.decodeIfPresent([Trilha].self, forKey: .trilhas) ?? []
         midias = try c.decodeIfPresent([String].self, forKey: .midias) ?? []
         marcadores = try c.decodeIfPresent([Double].self, forKey: .marcadores) ?? []
+        legendas = try c.decodeIfPresent([Legendas].self, forKey: .legendas) ?? []
+        legendaQueimada = try c.decodeIfPresent(String.self, forKey: .legendaQueimada)
     }
 
     /// Todas as mídias do projeto: as da biblioteca e as usadas nos clipes, sem repetir.

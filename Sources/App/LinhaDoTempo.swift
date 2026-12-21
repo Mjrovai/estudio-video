@@ -14,7 +14,8 @@ struct LinhaDoTempo: View {
     @StateObject private var rolagem = Guarda<ScrollPosition>(ScrollPosition(edge: .leading))
     @StateObject private var visivel = Guarda<CGRect>(.zero)       // parte da linha do tempo na tela (x e largura)
 
-    var alturaCursor: CGFloat { alturaRegua + alturaTrilha * CGFloat(e.projeto.trilhas.count) }
+    var temLegendas: Bool { !e.projeto.legendas.isEmpty }
+    var alturaCursor: CGFloat { alturaRegua + alturaTrilha * CGFloat(e.projeto.trilhas.count + (temLegendas ? 1 : 0)) }
 
     /// A linha do tempo acompanha o cursor: volta ao começo com ele e vira a página durante a reprodução.
     func seguir(_ t: Double) {
@@ -35,6 +36,7 @@ struct LinhaDoTempo: View {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: alturaRegua)
                     ForEach(e.projeto.trilhas) { t in Cabecalho(trilha: t) }
+                    if temLegendas { CabecalhoLegendas() }
                     Color.clear.frame(height: alturaTrilha)
                 }
                 .frame(width: larguraCabecalho)
@@ -46,6 +48,7 @@ struct LinhaDoTempo: View {
                             ForEach(e.projeto.trilhas) { t in
                                 Faixa(trilha: t, largura: largura).zIndex(e.arrastandoDe == t.id ? 1 : 0)
                             }
+                            if temLegendas { FaixaLegendas(largura: largura) }
                             ZonaTrilhaNova(largura: largura)
                         }
                         // marcadores: linha tracejada laranja e uma bandeirinha na régua
@@ -182,6 +185,8 @@ struct Faixa: View {
             Button("Nova trilha de áudio") { e.novaTrilha(.audio, perto: trilha.id) }
             Divider()
             MenuMarcadores(aqui: mouse.v)
+            Divider()
+            MenuLegendas()
         }
         .overlay(alignment: .bottom) { Divider() }
         .opacity(trilha.muda ? 0.45 : 1)

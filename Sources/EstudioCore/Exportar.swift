@@ -74,6 +74,16 @@ public enum Exportador {
         }
         guard !pares.isEmpty else { throw ErroExportacao.falhou("O projeto não tem nada para exportar.") }
 
+        // legendas queimadas: cada uma desenhada uma vez, no tamanho da exportação
+        var queimar: [(Double, Double, DesenhoLegenda.Mancha)] = []
+        if let lg = proj.legendaQueimada, let ls = proj.legendas.first(where: { $0.lingua == lg }) {
+            for l in ls.itens {
+                if let img = DesenhoLegenda.imagem(l.texto, largura: pre.largura, altura: pre.altura), let m = DesenhoLegenda.Mancha(img) {
+                    queimar.append((l.inicio, l.fim, m))
+                }
+            }
+        }
+
         for leitor in leitores {
             guard leitor.startReading() else { throw ErroExportacao.falhou("Leitura: \(leitor.error?.localizedDescription ?? "?")") }
         }
@@ -86,6 +96,7 @@ public enum Exportador {
             for (i, (saida, entrada)) in pares.enumerated() {
                 let caixa = Caixa(saida: saida, entrada: entrada)
                 if entrada.mediaType == .audio { caixa.ganho = Float(pow(10, m.reforcoDB / 20)); contador = caixa }
+                if entrada.mediaType == .video { caixa.legendas = queimar }
                 grupo.addTask {
                     try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
                         let fila = DispatchQueue(label: "exporta.\(i)")
@@ -96,6 +107,10 @@ public enum Exportador {
                                 }
                                 if i == 0, let progresso {
                                     progresso(min(1, CMSampleBufferGetPresentationTimeStamp(amostra).seconds / total))
+                                }
+                                if !caixa.legendas.isEmpty, let pb = CMSampleBufferGetImageBuffer(amostra) {
+                                    let t = CMSampleBufferGetPresentationTimeStamp(amostra).seconds
+                                    if let l = caixa.legendas.first(where: { $0.0 <= t && t < $0.1 }) { l.2.queimar(em: pb) }
                                 }
                                 let final = caixa.ganho != 1 || caixa.entrada.mediaType == .audio ? (caixa.processar(amostra) ?? amostra) : amostra
                                 if !caixa.entrada.append(final) {
@@ -133,6 +148,7 @@ final class Caixa: @unchecked Sendable {
     var ganho: Float = 1
     var pico: Float = 0
     var limitadas = 0
+    var legendas: [(Double, Double, DesenhoLegenda.Mancha)] = []
     init(saida: AVAssetReaderOutput, entrada: AVAssetWriterInput) { self.saida = saida; self.entrada = entrada }
 
     /// Som (PCM float): aplica o ganho de reforço, mede o pico e segura o que passaria do máximo.

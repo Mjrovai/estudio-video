@@ -9,7 +9,14 @@ import UniformTypeIdentifiers
 final class Estado: ObservableObject {
     @Published var projeto: Projeto
     @Published var url: URL?
-    @Published var selecao: String?            // id do clipe selecionado
+    @Published var selecao: String? {          // id do clipe selecionado
+        didSet { if selecao != nil { legendaSel = nil } }
+    }
+    @Published var legendaSel: String? {       // id da legenda selecionada
+        didSet { if legendaSel != nil { selecao = nil } }
+    }
+    @Published var linguaVista: String?        // língua das legendas na linha do tempo e no preview
+    var edicaoTexto: String?                   // legenda cujo texto está sendo digitado (um desfazer só)
     @Published var trilhaAtiva: String?
     @Published var cabeca: Double = 0          // posição do cursor de reprodução, em segundos
     @Published var zoom: Double = 30           // pixels por segundo
@@ -76,7 +83,7 @@ final class Estado: ObservableObject {
                 case 115: self.irPara(0)                                        // Home
                 case 119: self.irPara(self.projeto.duracao)                     // End
                 case 51, 117: self.apagarSelecao()                              // Delete
-                case 53: self.selecao = nil                                     // Esc
+                case 53: self.selecao = nil; self.legendaSel = nil              // Esc
                 default:
                     switch tecla {
                     case "b": self.cortarNoCursor()
@@ -105,6 +112,7 @@ final class Estado: ObservableObject {
     func mudar(_ f: (inout Projeto) -> Void) {
         desfazer.append(projeto); refazer.removeAll()
         if desfazer.count > 200 { desfazer.removeFirst() }
+        edicaoTexto = nil
         f(&projeto); modificado = true; remontar()
     }
 
@@ -242,6 +250,7 @@ final class Estado: ObservableObject {
     }
 
     func apagarSelecao() {
+        if legendaSel != nil { apagarLegenda(); return }
         guard let (i, j) = clipeSelecionado else { mensagem = "Selecione um clipe para apagar."; return }
         mudar { $0.trilhas[i].clipes.remove(at: j) }
         selecao = nil
@@ -357,6 +366,11 @@ final class Estado: ObservableObject {
 
     /// Põe as mídias na biblioteca (não na linha do tempo).
     func importar(_ urls: [URL]) async {
+        // legendas vão para o projeto, não para a biblioteca
+        let legs = urls.filter { ["srt", "vtt"].contains($0.pathExtension.lowercased()) }
+        for u in legs { importarLegenda(u) }
+        let urls = urls.filter { !["srt", "vtt"].contains($0.pathExtension.lowercased()) }
+        if urls.isEmpty { return }
         var novos: [String] = []
         for u in urls {
             let a = caminho(u)
@@ -457,7 +471,7 @@ final class Estado: ObservableObject {
     func novo() {
         guard confirmarDescarte() else { return }
         self.projeto = Estado().projeto
-        url = nil; selecao = nil; desfazer = []; refazer = []; modificado = false; irPara(0); remontar()
+        url = nil; selecao = nil; legendaSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false; irPara(0); remontar()
     }
 
     func abrir() {
@@ -472,7 +486,7 @@ final class Estado: ObservableObject {
     func abrir(_ u: URL) {
         do {
             projeto = try Projeto.abrir(u)
-            url = u; selecao = nil; desfazer = []; refazer = []; modificado = false
+            url = u; selecao = nil; legendaSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false
             trilhaAtiva = projeto.trilhas.first?.id
             cabeca = 0; remontar()
             NSDocumentController.shared.noteNewRecentDocumentURL(u)
@@ -546,6 +560,9 @@ final class Estado: ObservableObject {
                 }
                 exportando = nil
                 mensagem = r.aviso ?? String(format: "Exportado em %.0f s: %@ (pico do som %.1f dBFS)", Date().timeIntervalSince(inicio), saida.lastPathComponent, r.picoDB)
+                // legendas de todas as línguas ao lado do vídeo: video.pt.srt, video.pt.vtt…
+                let legs = gravarLegendas(base: saida.deletingPathExtension())
+                if !legs.isEmpty, r.aviso == nil { mensagem! += " · \(legs.count / 2) língua(s) de legenda em SRT e VTT" }
                 NSWorkspace.shared.activateFileViewerSelecting([saida])
             } catch {
                 exportando = nil

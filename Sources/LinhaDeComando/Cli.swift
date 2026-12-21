@@ -42,6 +42,22 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 }
                 print(String(format: "exportado: %@ (%@) em %.0f s; pico do som %.1f dBFS, reforço %.1f dB", saida.path, pre.nome, Date().timeIntervalSince(t0), r.picoDB, r.reforcoDB))
                 if let a = r.aviso { print(a) }
+            case "legendas":
+                // grava SRT e VTT de cada língua do projeto: base.pt.srt, base.pt.vtt…
+                guard args.count >= 3 else { uso() }
+                let base = URL(fileURLWithPath: args[2]).standardizedFileURL
+                if args.count >= 4 {
+                    // teste do leitor: legendas projeto.json saida entrada.srt → saida.srt relido pelo app
+                    let itens = ArquivoLegenda.lerSRT(try String(contentsOf: URL(fileURLWithPath: args[3]), encoding: .utf8))
+                    try ArquivoLegenda.srt(itens).write(to: base.appendingPathExtension("srt"), atomically: true, encoding: .utf8)
+                    print("lidas \(itens.count); língua pelo nome: \(ArquivoLegenda.lingua(do: URL(fileURLWithPath: args[3])) ?? "?")")
+                    break
+                }
+                for ls in p.legendas {
+                    try ArquivoLegenda.srt(ls.itens).write(to: base.appendingPathExtension(ls.lingua).appendingPathExtension("srt"), atomically: true, encoding: .utf8)
+                    try ArquivoLegenda.vtt(ls.itens).write(to: base.appendingPathExtension(ls.lingua).appendingPathExtension("vtt"), atomically: true, encoding: .utf8)
+                    print("\(ls.lingua): \(ls.itens.count) legendas")
+                }
             case "ouve-player":
                 // Mede o som como o player o toca (com o reforço do player), sem tocar nada: nível em janelas de 5 s.
                 let m = try await Montador.montar(p, pasta: pasta)

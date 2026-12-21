@@ -8,7 +8,9 @@ struct Inspetor: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if let (i, j) = e.clipeSelecionado {
+                if let (l, i) = e.legendaSelecionada {
+                    PainelLegenda(l: l, i: i)
+                } else if let (i, j) = e.clipeSelecionado {
                     painelClipe(i, j)
                 } else {
                     painelProjeto()
@@ -86,6 +88,9 @@ struct Inspetor: View {
             Button("+ Vídeo") { e.adicionarTrilha(.video) }
             Button("+ Áudio") { e.adicionarTrilha(.audio) }
         }
+        Divider()
+        SecaoLegendasProjeto()
+        Divider()
         Text("Importe mídias para a biblioteca (⌘I ou arrastando do Finder) e arraste-as para uma trilha. Um clipe muda de trilha se você o arrastar para cima ou para baixo.")
             .font(.caption).foregroundStyle(.secondary)
     }

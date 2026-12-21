@@ -13,6 +13,7 @@ struct JanelaPrincipal: View {
                 VStack(spacing: 0) {
                     Player(player: e.player)
                         .background(Color.black)
+                        .overlay { SobreLegenda() }
                     Transporte()
                 }
                 .frame(minWidth: 560, minHeight: 300)
