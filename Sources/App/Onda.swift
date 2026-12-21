@@ -14,16 +14,25 @@ actor Ondas {
         let t = Task.detached(priority: .utility) { await Ondas.ler(u) }
         calculando[u] = t
         let p = await t.value
-        if ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"] != nil { FileHandle.standardError.write("onda \(u.lastPathComponent): \(p.count) picos\n".data(using: .utf8)!) }
         cache[u] = p; calculando[u] = nil
         return p
     }
 
     nonisolated static func ler(_ u: URL) async -> [Float] {
         let a = AVURLAsset(url: u)
-        guard let faixa = try? await a.loadTracks(withMediaType: .audio).first, let leitor = try? AVAssetReader(asset: a) else { return [] }
+        guard let faixa = try? await a.loadTracks(withMediaType: .audio).first else { return [] }
+        // a leitura é síncrona: fica numa fila própria, fora do pool de concorrência (lá ela travava com várias ao mesmo tempo)
+        return await withCheckedContinuation { c in
+            fila.async { c.resume(returning: lerPicos(a, faixa)) }
+        }
+    }
+
+    nonisolated static let fila = DispatchQueue(label: "estudio.ondas", qos: .utility)
+
+    nonisolated static func lerPicos(_ a: AVURLAsset, _ faixa: AVAssetTrack) -> [Float] {
+        guard let leitor = try? AVAssetReader(asset: a) else { return [] }
         let saida = AVAssetReaderTrackOutput(track: faixa, outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 4800, AVNumberOfChannelsKey: 1,
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000, AVNumberOfChannelsKey: 1,
             AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false])
         leitor.add(saida)
         guard leitor.startReading() else { return [] }
@@ -34,7 +43,7 @@ actor Ondas {
             d.withUnsafeMutableBytes { _ = CMBlockBufferCopyDataBytes(bloco, atOffset: 0, dataLength: len, destination: $0.baseAddress!) }
             for x in d {
                 atual = max(atual, abs(x)); n += 1
-                if n == 48 { picos.append(atual); atual = 0; n = 0 }   // 48 amostras a 4,8 kHz = 1/100 s
+                if n == 80 { picos.append(atual); atual = 0; n = 0 }   // 80 amostras a 8 kHz = 1/100 s (o mínimo aceito é 8 kHz)
             }
         }
         return picos

@@ -25,10 +25,6 @@ final class Delegado: NSObject, NSApplicationDelegate {
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1500, height: 900), styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         w.contentView = NSHostingView(rootView: JanelaPrincipal().environmentObject(estado))
         w.makeKeyAndOrderFront(nil); janelaTeste = w
-        if let c = estado.projeto.trilhas.flatMap(\.clipes).first(where: { $0.arquivo.hasSuffix(".wav") }) {
-            let u = estado.projeto.url(de: c, pasta: estado.pasta)
-            Task.detached { let t0 = Date(); let p = await Ondas.compartilhado.picos(u); FileHandle.standardError.write("teste direto: \(p.count) picos em \(Date().timeIntervalSince(t0)) s\n".data(using: .utf8)!) }
-        }
         let espera = amb["ESTUDIO_ESPERA"].flatMap(Double.init) ?? 5
         DispatchQueue.main.asyncAfter(deadline: .now() + espera) {
             if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
