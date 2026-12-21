@@ -16,6 +16,7 @@ final class Estado: ObservableObject {
     @Published var tocando = false
     @Published var exportando: Double?
     @Published var mensagem: String?
+    var reforcoPlayer: Double = 0
     @Published var modificado = false
 
     let player = AVPlayer()
@@ -134,6 +135,7 @@ final class Estado: ObservableObject {
                 let item = AVPlayerItem(asset: m.composicao)
                 item.videoComposition = m.video
                 ReforcoNoPlayer.aplicar(m.audio, db: m.reforcoDB)
+                reforcoPlayer = m.reforcoDB
                 item.audioMix = m.audio
                 let taxa = player.rate
                 player.replaceCurrentItem(with: item)
@@ -151,11 +153,26 @@ final class Estado: ObservableObject {
         player.seek(to: CMTime(seconds: cabeca, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
+    /// Com algum clipe acima de 0 dB, confere se o player está mesmo aplicando o reforço e diz na barra.
+    func conferirReforco() {
+        guard reforcoPlayer > 0.01 else { return }
+        let antes = ReforcoNoPlayer.quadros
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard player.rate != 0 else { return }
+            mensagem = ReforcoNoPlayer.quadros > antes
+                ? String(format: "Player com reforço de +%.1f dB ativo (pico %.0f%% do máximo).", reforcoPlayer, min(100, ReforcoNoPlayer.pico * 100))
+                : "Atenção: o reforço de volume não está agindo no player (só na exportação)."
+            ReforcoNoPlayer.pico = 0
+        }
+    }
+
     func tocarPausar() {
         if player.rate != 0 { player.pause() }
         else {
             if cabeca >= projeto.duracao - 0.05 { irPara(0) }
             player.play()
+            conferirReforco()
         }
         tocando = player.rate != 0
     }

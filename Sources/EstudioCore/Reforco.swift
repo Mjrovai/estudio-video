@@ -7,6 +7,9 @@ import MediaToolbox
 public enum ReforcoNoPlayer {
 
     final class Ganho { var fator: Float; init(_ f: Float) { fator = f } }
+    /// Para testes: quadros processados e pico depois do ganho.
+    nonisolated(unsafe) public static var quadros = 0
+    nonisolated(unsafe) public static var pico: Float = 0
 
     /// Põe o tap em todas as faixas da mistura. Só para o player: a exportação aplica o ganho ela mesma.
     public static func aplicar(_ mix: AVMutableAudioMix?, db: Double) {
@@ -36,7 +39,8 @@ public enum ReforcoNoPlayer {
                     guard let d = b.mData else { continue }
                     let n = Int(b.mDataByteSize) / MemoryLayout<Float>.size
                     let p = d.assumingMemoryBound(to: Float.self)
-                    for i in 0..<n { p[i] *= g }
+                    for i in 0..<n { p[i] *= g; ReforcoNoPlayer.pico = max(ReforcoNoPlayer.pico, abs(p[i])) }
+                    ReforcoNoPlayer.quadros += n
                 }
             })
         var tap: MTAudioProcessingTap?

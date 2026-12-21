@@ -5,8 +5,8 @@ import SwiftUI
 final class Delegado: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         // rodando fora de um .app (swift run), o processo precisa virar app comum para ter janela e menu
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        if Bundle.main.bundleIdentifier == nil { NSApp.setActivationPolicy(.regular) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { Delegado.trazerParaFrente() }
         // teste: ESTUDIO_CAPTURA=arquivo.png abre a interface numa janela AppKit (funciona com a tela bloqueada),
         // grava a imagem dela e fecha o app. ESTUDIO_ZOOM e ESTUDIO_CURSOR ajustam a vista.
         if let destino = ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"] { capturar(destino) }
@@ -35,6 +35,22 @@ final class Delegado: NSObject, NSApplicationDelegate {
             exit(0)
         }
     }
+    /// Projeto pedido pelo sistema (open -a Estudio projeto.json), também com o app já aberto.
+    weak var estado: Estado?
+    var pendente: URL?
+    func application(_ app: NSApplication, open urls: [URL]) {
+        guard let u = urls.first(where: { $0.pathExtension.lowercased() == "json" }) else { return }
+        MainActor.assumeIsolated {
+            if let e = estado { if e.url?.standardizedFileURL != u.standardizedFileURL, e.confirmarDescarte() { e.abrir(u) } }
+            else { pendente = u }
+        }
+        Delegado.trazerParaFrente()
+    }
+    static func trazerParaFrente() {
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool { true }
 }
 
@@ -50,8 +66,10 @@ struct EstudioApp: App {
                 .frame(minWidth: 1000, minHeight: 640)
                 .onAppear {
                     estado.instalarTeclado()
+                    delegado.estado = estado
                     // Estudio caminho/projeto.json abre direto
-                    if let a = CommandLine.arguments.dropFirst().first(where: { $0.hasSuffix(".json") }) {
+                    if let u = delegado.pendente { delegado.pendente = nil; estado.abrir(u) }
+                    else if let a = CommandLine.arguments.dropFirst().first(where: { $0.hasSuffix(".json") }) {
                         estado.abrir(URL(fileURLWithPath: a))
                     } else { estado.remontar() }
                 }

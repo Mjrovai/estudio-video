@@ -63,6 +63,7 @@ struct OndaVista: View {
             guard !picos.isEmpty, s.width > 1 else { return }
             let i0 = clipe.de * 100, i1 = (clipe.de + clipe.duracao) * 100
             let meio = s.height / 2
+            let g = Float(clipe.volumeDB <= -80 ? 0 : pow(10, clipe.volumeDB / 20))   // a onda acompanha o volume do clipe
             var p = Path()
             let passo: CGFloat = 1
             var x: CGFloat = 0
@@ -70,7 +71,7 @@ struct OndaVista: View {
                 let a = Int(i0 + (i1 - i0) * Double(x / s.width)), b = Int(i0 + (i1 - i0) * Double((x + passo) / s.width))
                 var m: Float = 0
                 if a < picos.count { for k in a...min(max(a, b), picos.count - 1) { m = max(m, picos[k]) } }
-                let h = CGFloat(sqrt(min(m, 1))) * meio   // raiz: mostra melhor os trechos baixos
+                let h = CGFloat(sqrt(min(m * g, 1))) * meio   // raiz: mostra melhor os trechos baixos
                 p.addRect(CGRect(x: x, y: meio - h, width: passo, height: max(0.5, 2 * h)))
                 x += passo
             }

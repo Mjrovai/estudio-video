@@ -60,6 +60,17 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 }
                 print(String(format: "reforço %.1f dB", m.reforcoDB))
                 for j in 0..<1000 where n[j] > 0 { print(String(format: "%3d-%3d s  %6.1f dB", j*5, j*5+5, 10*log10(soma[j]/Double(n[j]) + 1e-12))) }
+            case "toca-mudo":
+                // Toca no AVPlayer com o som desligado e diz se o tap do reforço rodou.
+                let m = try await Montador.montar(p, pasta: pasta)
+                ReforcoNoPlayer.aplicar(m.audio, db: m.reforcoDB)
+                let item = AVPlayerItem(asset: m.composicao); item.audioMix = m.audio
+                let pl = AVPlayer(playerItem: item); pl.isMuted = true
+                let t = Double(args.count > 2 ? args[2] : "0") ?? 0
+                await pl.seek(to: CMTime(seconds: t, preferredTimescale: 600))
+                pl.play()
+                for _ in 0..<6 { try await Task.sleep(for: .seconds(1)); print(String(format: "t=%.1f  quadros no tap %d  pico %.3f", pl.currentTime().seconds, ReforcoNoPlayer.quadros, ReforcoNoPlayer.pico)) }
+                pl.pause()
             default: uso()
             }
         } catch {
