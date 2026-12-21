@@ -133,6 +133,7 @@ final class Estado: ObservableObject {
                 if Task.isCancelled { return }
                 let item = AVPlayerItem(asset: m.composicao)
                 item.videoComposition = m.video
+                ReforcoNoPlayer.aplicar(m.audio, db: m.reforcoDB)
                 item.audioMix = m.audio
                 let taxa = player.rate
                 player.replaceCurrentItem(with: item)

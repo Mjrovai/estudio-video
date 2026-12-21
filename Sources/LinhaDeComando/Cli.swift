@@ -1,5 +1,6 @@
 import Foundation
 import EstudioCore
+import AVFoundation
 
 // Linha de comando do Estúdio: conferir e exportar um projeto sem abrir o app.
 //   estudio info projeto.json
@@ -41,6 +42,24 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 }
                 print(String(format: "exportado: %@ (%@) em %.0f s; pico do som %.1f dBFS, reforço %.1f dB", saida.path, pre.nome, Date().timeIntervalSince(t0), r.picoDB, r.reforcoDB))
                 if let a = r.aviso { print(a) }
+            case "ouve-player":
+                // Mede o som como o player o toca (com o reforço do player), sem tocar nada: nível em janelas de 5 s.
+                let m = try await Montador.montar(p, pasta: pasta)
+                ReforcoNoPlayer.aplicar(m.audio, db: m.reforcoDB)
+                let r = try AVAssetReader(asset: m.composicao)
+                let faixas = try await m.composicao.loadTracks(withMediaType: .audio)
+                let o = AVAssetReaderAudioMixOutput(audioTracks: faixas, audioSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2])
+                o.audioMix = m.audio; r.add(o); r.startReading()
+                var soma = [Double](repeating: 0, count: 1000), n = [Int](repeating: 0, count: 1000)
+                var i = 0
+                while let sb = o.copyNextSampleBuffer(), let bb = CMSampleBufferGetDataBuffer(sb) {
+                    var len = 0; var ptr: UnsafeMutablePointer<CChar>?
+                    CMBlockBufferGetDataPointer(bb, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &len, dataPointerOut: &ptr)
+                    let f = UnsafeRawPointer(ptr!).assumingMemoryBound(to: Float.self)
+                    for k in 0..<(len / 8) { let j = min(999, i / 240000); soma[j] += Double(f[2*k] * f[2*k]); n[j] += 1; i += 1 }
+                }
+                print(String(format: "reforço %.1f dB", m.reforcoDB))
+                for j in 0..<1000 where n[j] > 0 { print(String(format: "%3d-%3d s  %6.1f dB", j*5, j*5+5, 10*log10(soma[j]/Double(n[j]) + 1e-12))) }
             default: uso()
             }
         } catch {
