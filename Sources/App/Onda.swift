@@ -80,3 +80,29 @@ struct OndaVista: View {
         .task(id: url) { picos.v = await Ondas.compartilhado.picos(url) }
     }
 }
+
+/// Forma de onda de um arquivo inteiro (miniatura da biblioteca).
+struct OndaArquivo: View {
+    let url: URL
+    @StateObject private var picos = Guarda<[Float]>([])
+
+    var body: some View {
+        Canvas { ctx, s in
+            let picos = self.picos.v
+            guard !picos.isEmpty, s.width > 1 else { return }
+            let meio = s.height / 2
+            var p = Path()
+            var x: CGFloat = 0
+            while x < s.width {
+                let a = Int(Double(picos.count) * Double(x / s.width)), b = Int(Double(picos.count) * Double((x + 1) / s.width))
+                var m: Float = 0
+                for k in a...min(max(a, b), picos.count - 1) { m = max(m, picos[k]) }
+                let h = CGFloat(min(m, 1)) * meio * 0.95   // linear: na miniatura mostra melhor o desenho das frases
+                p.addRect(CGRect(x: x, y: meio - h, width: 1, height: max(0.5, 2 * h)))
+                x += 1
+            }
+            ctx.fill(p, with: .color(.white.opacity(0.85)))
+        }
+        .task(id: url) { picos.v = await Ondas.compartilhado.picos(url) }
+    }
+}

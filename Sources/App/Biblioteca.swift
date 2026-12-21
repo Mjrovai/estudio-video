@@ -9,6 +9,7 @@ struct Biblioteca: View {
     @EnvironmentObject var e: Estado
     @StateObject private var filtro = Guarda<Int>(0)
     @StateObject private var alvo = Guarda<Bool>(false)
+    @AppStorage("bibliotecaEmLista") private var emLista = false
 
     var itens: [String] {
         e.projeto.todasAsMidias.filter { a in
@@ -26,6 +27,8 @@ struct Biblioteca: View {
             HStack {
                 Text("Mídias").font(.headline)
                 Spacer()
+                Button { emLista.toggle() } label: { Image(systemName: emLista ? "square.grid.2x2" : "list.bullet") }
+                    .buttonStyle(.borderless).help(emLista ? "Ver como miniaturas" : "Ver como lista compacta")
                 Button { e.importar() } label: { Image(systemName: "plus") }.buttonStyle(.borderless).help("Importar mídia para a biblioteca (⌘I)")
             }
             .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 6)
@@ -48,10 +51,17 @@ struct Biblioteca: View {
                 .frame(maxWidth: .infinity)
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 10) {
-                        ForEach(itens, id: \.self) { a in ItemMidia(arquivo: a) }
+                    if emLista {
+                        LazyVStack(spacing: 2) {
+                            ForEach(itens, id: \.self) { a in ItemMidia(arquivo: a, compacto: true) }
+                        }
+                        .padding(.horizontal, 6).padding(.vertical, 6)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 10) {
+                            ForEach(itens, id: \.self) { a in ItemMidia(arquivo: a, compacto: false) }
+                        }
+                        .padding(8)
                     }
-                    .padding(8)
                 }
             }
         }
@@ -66,6 +76,7 @@ struct Biblioteca: View {
 struct ItemMidia: View {
     @EnvironmentObject var e: Estado
     let arquivo: String
+    let compacto: Bool
     @StateObject private var miniatura = Guarda<NSImage?>(nil)
 
     var url: URL { Projeto.url(arquivo, pasta: e.pasta) }
@@ -74,30 +85,59 @@ struct ItemMidia: View {
         switch tipoMidia(arquivo) { case .video: "film"; case .imagem: "photo"; case .som: "waveform" }
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ZStack(alignment: .bottomTrailing) {
-                Group {
-                    if let m = miniatura.v {
-                        Image(nsImage: m).resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        Image(systemName: icone).font(.title2).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                }
-                .frame(height: 58).frame(maxWidth: .infinity)
-                .background(tipoMidia(arquivo) == .som ? Color(red: 0.25, green: 0.58, blue: 0.45).opacity(0.5) : Color.black.opacity(0.6))
-                .clipShape(RoundedRectangle(cornerRadius: 4))
-                if let d = e.duracoes[arquivo], tipoMidia(arquivo) != .imagem {
-                    Text(relogio(d)).font(.system(size: 9, design: .monospaced)).foregroundStyle(.white)
-                        .padding(.horizontal, 3).background(Color.black.opacity(0.6)).padding(3)
-                }
-            }
-            HStack(spacing: 3) {
-                if e.emUso(arquivo) { Image(systemName: "checkmark.circle.fill").font(.system(size: 9)).foregroundStyle(.green).help("Em uso na linha do tempo") }
-                Text(nome).font(.system(size: 10)).lineLimit(1).truncationMode(.middle)
+    /// Miniatura: quadro do vídeo, a imagem, ou a forma de onda do som inteiro.
+    var figura: some View {
+        Group {
+            if tipoMidia(arquivo) == .som {
+                OndaArquivo(url: url).padding(.vertical, 3)
+            } else if let m = miniatura.v {
+                Image(nsImage: m).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                Image(systemName: icone).font(compacto ? .caption : .title2).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .background(tipoMidia(arquivo) == .som ? Color(red: 0.25, green: 0.58, blue: 0.45).opacity(0.85) : Color.black.opacity(0.6))
+    }
+
+    var emUso: some View {
+        Image(systemName: "checkmark.circle.fill").font(.system(size: 9)).foregroundStyle(.green).help("Em uso na linha do tempo")
+    }
+
+    var duracaoTexto: String? {
+        guard tipoMidia(arquivo) != .imagem, let d = e.duracoes[arquivo] else { return nil }
+        return relogio(d)
+    }
+
+    @ViewBuilder var conteudo: some View {
+        if compacto {
+            HStack(spacing: 6) {
+                figura.frame(width: 46, height: 24).clipShape(RoundedRectangle(cornerRadius: 3))
+                Text(nome).font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 2)
+                if e.emUso(arquivo) { emUso }
+                if let d = duracaoTexto { Text(d).font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 4).padding(.vertical, 2)
+        } else {
+            VStack(alignment: .leading, spacing: 3) {
+                ZStack(alignment: .bottomTrailing) {
+                    figura.frame(height: 58).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 4))
+                    if let d = duracaoTexto {
+                        Text(d).font(.system(size: 9, design: .monospaced)).foregroundStyle(.white)
+                            .padding(.horizontal, 3).background(Color.black.opacity(0.6)).padding(3)
+                    }
+                }
+                HStack(spacing: 3) {
+                    if e.emUso(arquivo) { emUso }
+                    Text(nome).font(.system(size: 10)).lineLimit(1).truncationMode(.middle)
+                }
+            }
+        }
+    }
+
+    var body: some View {
+        conteudo
         .contentShape(Rectangle())
         .help("\(url.path)\nArraste para uma trilha, ou clique duas vezes para pôr na trilha ativa, no cursor.")
         .draggable(url) {
