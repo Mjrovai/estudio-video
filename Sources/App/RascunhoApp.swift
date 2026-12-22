@@ -57,7 +57,7 @@ extension Estado {
                     if desfazer.count != desfazerDepois { comecarArraste() }
                     desfazerDepois = desfazer.count; edicaoTexto = nil
                     arrastar { p in
-                        if let j = p.narracoes.firstIndex(where: { $0.clipe == c.id }) { p.narracoes[j].texto = r; p.narracoes[j].rascunho = true; p.narracoes[j].traduzido = nil; return }
+                        if let j = p.narracoes.firstIndex(where: { $0.clipe == c.id }) { p.narracoes[j].texto = r; p.narracoes[j].rascunho = true; p.narracoes[j].slideMudou = nil; p.narracoes[j].traduzido = nil; return }
                         var n = Narracao(clipe: c.id, inicio: c.inicio); n.texto = r; n.lingua = lingua; n.rascunho = true
                         let u = p.narracoes.last { $0.clipe != nil }
                         n.voz = u?.voz ?? Voz.todas.first { $0.idiomas.contains(lingua) }?.id ?? "rovai"; n.comLegenda = u?.comLegenda ?? true
@@ -196,9 +196,11 @@ struct MarcaRascunho: View {
     @EnvironmentObject var e: Estado
     let n: Narracao
     var body: some View {
+        if n.slideMudou == true { Label("O slide mudou", systemImage: "photo.badge.exclamationmark").foregroundStyle(.orange).fixedSize().help("A imagem foi trocada. Veja se o texto ainda combina com ela.") }
+        if n.slideMudou == true && n.rascunho != true { Button("Revisado") { e.editarNarracao(n.id) { $0.slideMudou = nil } }.fixedSize().help("O texto continua valendo") }
         if n.rascunho == true {
             Label(n.traduzido == true ? "Traduzido pela IA" : "Rascunho da IA", systemImage: "sparkles").foregroundStyle(.orange).fixedSize().help("Confira nomes, números e fatos. O aviso sai quando você editar o texto ou clicar em Revisado.")
-            Button("Revisado") { e.editarNarracao(n.id) { $0.rascunho = nil } }.fixedSize().help("O texto está bom assim")
+            Button("Revisado") { e.editarNarracao(n.id) { $0.rascunho = nil; $0.slideMudou = nil } }.fixedSize().help("O texto está bom assim")
             if n.traduzido != true, let c = n.clipe { Button("Outra versão") { e.rascunhar([c], outra: true) }.fixedSize().disabled(e.narrando != nil).help("O modelo escreve este slide de outro jeito; ⌘Z volta") }
         }
     }

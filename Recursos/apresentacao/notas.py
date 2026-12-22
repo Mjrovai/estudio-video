@@ -35,7 +35,7 @@ def main():
         for s in ET.fromstring(z.read("ppt/presentation.xml")).iter(P + "sldId"):
             parte = pr[s.get(R + "id")][1]
             notas = next((a for t, a in rels(z, parte).values() if t == "notesSlide"), None)
-            r.append({"titulo": texto(z, parte, ("title", "ctrTitle")).replace("\n", " "), "oculto": ET.fromstring(z.read(parte)).get("show") == "0",
+            r.append({"id": int(s.get("id")), "titulo": texto(z, parte, ("title", "ctrTitle")).replace("\n", " "), "oculto": ET.fromstring(z.read(parte)).get("show") == "0",
                       "texto": " ".join(e.text or "" for e in ET.fromstring(z.read(parte)).iter(A + "t"))[:2000],
                       "notas": texto(z, notas, ("body",)) if notas else ""})
     print(json.dumps(r, ensure_ascii=False))

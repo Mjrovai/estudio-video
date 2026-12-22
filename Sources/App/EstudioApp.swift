@@ -53,6 +53,11 @@ final class Delegado: NSObject, NSApplicationDelegate {
         }
         if let r = amb["ESTUDIO_RASCUNHO"] { Task { try? await Task.sleep(for: .seconds(2)); await testarRascunho(estado, URL(fileURLWithPath: r), lingua: amb["ESTUDIO_LINGUA"] ?? "es") } }
         if let r = amb["ESTUDIO_TRADUZTEXTOS"] { Task { try? await Task.sleep(for: .seconds(2)); await testarTraducaoDosTextos(estado, URL(fileURLWithPath: r)) } }
+        if let v = amb["ESTUDIO_ATUALIZA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarAtualizar(estado, v) } }
+        if let v = amb["ESTUDIO_COMPARA"] { Task { try? await Task.sleep(for: .seconds(2)); estado.atualizarSlides(URL(fileURLWithPath: v)); await estado.tarefaNarracao?.value
+            let p = estado.esperaSlides?.plano; print("compara:", estado.mensagem ?? "-", p.map { "mudados \($0.mudados) novos \($0.novos) saem \($0.saem.count) dúvidas \($0.duvidas) notas \($0.itens.filter { $0.nota != nil }.count)" } ?? "sem plano", "redesenhada:", p?.redesenhada ?? false)
+            if let f = amb["ESTUDIO_CAPTURA"], let w = estado.janelaSlides?.contentView { try? await Task.sleep(for: .seconds(1.5)); if let rep = w.bitmapImageRepForCachingDisplay(in: w.bounds) { w.cacheDisplay(in: w.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: f + ".slides.png")) } }
+            estado.fecharSlides() } }
         if let l = amb["ESTUDIO_VERSAO"] { Task { try? await Task.sleep(for: .seconds(2)); await testarVersao(estado, l) } }
         if let r = amb["ESTUDIO_ROTEIRO"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let cs = estado.projeto.trilhas.filter { $0.tipo == .video }.flatMap(\.clipes); if let i = Int(r), i > 1, i <= cs.count { estado.selecao = cs[i - 1].id }; estado.abrirRoteiro() } }
         if let f = amb["ESTUDIO_SLIDES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarSlides(estado, URL(fileURLWithPath: f)) } }
@@ -218,6 +223,7 @@ struct EstudioApp: App {
                 Divider()
                 Button("Importar mídia…") { estado.importar() }.keyboardShortcut("i")
                 Button("Importar apresentação (.pptx)…") { estado.importarApresentacao() }
+                Button("Atualizar slides da apresentação…") { estado.atualizarSlides() }.disabled(!estado.temSlides || estado.narrando != nil)
                 Button("Importar legendas (.srt)…") { estado.importarLegendas() }
                 Button("Exportar legendas (SRT e VTT)…") { estado.exportarLegendas() }.disabled(estado.projeto.legendas.isEmpty)
             }

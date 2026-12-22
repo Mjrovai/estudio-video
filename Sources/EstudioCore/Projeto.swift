@@ -21,14 +21,17 @@ public struct Projeto: Codable, Equatable, Sendable {
     public var narracoes: [Narracao] = []
     /// Língua em que se narra, quando ainda não há narração que a diga (vem dos slides importados).
     public var lingua: String?
+    /// O .pptx de onde vieram os slides.
+    public var apresentacao: String?
 
     public init(nome: String, formato: Formato = Formato(), trilhas: [Trilha] = [], midias: [String] = []) {
         self.nome = nome; self.formato = formato; self.trilhas = trilhas; self.midias = midias
     }
 
-    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, titulos, narracoes, lingua, legendaQueimada = "legenda_queimada" }
+    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, titulos, narracoes, lingua, apresentacao, legendaQueimada = "legenda_queimada" }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
+        apresentacao = try c.decodeIfPresent(String.self, forKey: .apresentacao)
         versao = try c.decodeIfPresent(Int.self, forKey: .versao) ?? 1
         nome = try c.decode(String.self, forKey: .nome)
         formato = try c.decodeIfPresent(Formato.self, forKey: .formato) ?? Formato()
@@ -122,6 +125,8 @@ public struct Clipe: Codable, Equatable, Identifiable, Sendable {
     public var movimento: Movimento?
     /// Pequeno, por cima do resto; nil = tela cheia.
     public var pip: Pip?
+    /// De que slide da apresentação veio (número interno do PowerPoint, que não muda com a ordem).
+    public var slide: Int?
 
     public var fim: Double { inicio + duracao }
 
@@ -131,7 +136,7 @@ public struct Clipe: Codable, Equatable, Identifiable, Sendable {
         self.volumeDB = volumeDB; self.fadeEntrada = fadeEntrada; self.fadeSaida = fadeSaida; self.nome = nome
     }
 
-    enum CodingKeys: String, CodingKey { case id, arquivo, inicio, de, duracao, volumeDB = "volume_db", fadeEntrada = "fade_entrada", fadeSaida = "fade_saida", nome, preencher, movimento, pip }
+    enum CodingKeys: String, CodingKey { case id, arquivo, inicio, de, duracao, volumeDB = "volume_db", fadeEntrada = "fade_entrada", fadeSaida = "fade_saida", nome, preencher, movimento, pip, slide }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
@@ -139,6 +144,7 @@ public struct Clipe: Codable, Equatable, Identifiable, Sendable {
         inicio = try c.decode(Double.self, forKey: .inicio)
         de = try c.decodeIfPresent(Double.self, forKey: .de) ?? 0
         duracao = try c.decode(Double.self, forKey: .duracao)
+        slide = try c.decodeIfPresent(Int.self, forKey: .slide)
         volumeDB = try c.decodeIfPresent(Double.self, forKey: .volumeDB) ?? 0
         fadeEntrada = try c.decodeIfPresent(Double.self, forKey: .fadeEntrada) ?? 0
         fadeSaida = try c.decodeIfPresent(Double.self, forKey: .fadeSaida) ?? 0

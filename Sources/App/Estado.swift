@@ -25,6 +25,8 @@ final class Estado: ObservableObject {
     @Published var folhaFala = false           // janela "Gerar legendas da fala" aberta
     @Published var transcrevendo: Double?      // andamento da transcrição
     var tarefaFala: Task<Void, Never>?
+    @Published var esperaSlides: EsperaSlides?  // comparação de slides à espera de confirmação
+    var janelaSlides: NSWindow?
     @Published var folhaVersao = false         // janela "Criar versão em outra língua" aberta
     @Published var folhaTraducao = false       // janela "Traduzir legendas" aberta
     @Published var traduzindo: Double?         // andamento da tradução

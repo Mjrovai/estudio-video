@@ -18,8 +18,15 @@ extension Estado {
             let a = NSAlert()
             a.messageText = "Onde pôr os slides de \(u.lastPathComponent)?"
             a.informativeText = "Num projeto novo, ou depois do fim do que está aberto."
+            let nome = u.deletingPathExtension().lastPathComponent, mesma = PlanoSlides.noProjeto(projeto, nome: nome).first.map { ($0.arquivo as NSString).lastPathComponent.hasPrefix(nome) } ?? false
+            if mesma {
+                a.messageText = "\(u.lastPathComponent) já está neste projeto."; a.informativeText = "Atualizar troca só os slides que mudaram e mantém os textos e as vozes."
+                a.addButton(withTitle: "Atualizar os slides")
+            }
             a.addButton(withTitle: "Projeto novo"); a.addButton(withTitle: "No fim deste"); a.addButton(withTitle: "Cancelar")
-            switch a.runModal() {
+            var resp = a.runModal()
+            if mesma { if resp == .alertFirstButtonReturn { atualizarSlides(u); return }; resp = NSApplication.ModalResponse(rawValue: resp.rawValue - 1) }
+            switch resp {
             case .alertFirstButtonReturn:
                 guard novo() else { return }   // cancelou ao ser perguntado se salva
             case .alertSecondButtonReturn: break
@@ -45,7 +52,7 @@ extension Estado {
                 guard url == deQuem else { return }
                 let nome = u.deletingPathExtension().lastPathComponent, voz = Voz.todas.first { $0.idiomas.contains(r.lingua) }?.id ?? "rovai"
                 mudar { p in
-                    p.lingua = r.lingua
+                    p.lingua = r.lingua; p.apresentacao = u.path
                     if p.nome == "Sem título" { p.nome = nome }
                     p.por(r.slides.map { ($0, caminho($0.imagem)) }, em: p.duracao, voz: voz, lingua: r.lingua)
                 }
@@ -62,7 +69,7 @@ extension Estado {
     func abrirRoteiro(em c: String? = nil) {
         irNoRoteiro = c ?? selecao
         if let w = janelaRoteiro { w.makeKeyAndOrderFront(nil); return }
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1150, height: 720), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1290, height: 720), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         w.title = "Roteiro"
         w.identifier = NSUserInterfaceItemIdentifier("revisao-roteiro")
         w.isReleasedWhenClosed = false
@@ -73,7 +80,7 @@ extension Estado {
 
     /// Texto da narração de uma imagem, criando-a se ainda não existe.
     func escreverNarracao(clipe id: String, _ texto: String) {
-        if let n = projeto.narracoes.first(where: { $0.clipe == id }) { if n.texto != texto { editarNarracao(n.id, texto: true) { $0.texto = texto; $0.rascunho = nil } } }
+        if let n = projeto.narracoes.first(where: { $0.clipe == id }) { if n.texto != texto { editarNarracao(n.id, texto: true) { $0.texto = texto; $0.rascunho = nil; $0.slideMudou = nil } } }
         else if !texto.isEmpty { var n = Narracao(clipe: id); n.texto = texto; criar(n); edicaoTexto = projeto.narracoes.last?.id }
     }
 }
@@ -105,6 +112,7 @@ struct Roteiro: View {
                 Picker("Qualidade", selection: $tomadas) { Text("Melhor (3 tomadas)").tag(3); Text("Rascunho (1 tomada)").tag(1) }.fixedSize()
                     .help("Com 3 tomadas, o app grava cada frase três vezes e fica com a melhor")
                 BotaoRascunho()
+                if e.temSlides { Button { e.atualizarSlides() } label: { Label("Atualizar slides…", systemImage: "arrow.triangle.2.circlepath") }.fixedSize().disabled(e.narrando != nil).help("Corrigiu o PowerPoint? Troca as imagens e mantém os textos e as vozes") }
                 HStack(spacing: 4) {
                     Button { e.desfazerUltima() } label: { Image(systemName: "arrow.uturn.backward") }.help("Desfazer (⌘Z). O que a IA escreveu de uma vez se desfaz de uma vez").disabled(!e.podeDesfazer || e.narrando != nil)
                     Button { e.refazerUltima() } label: { Image(systemName: "arrow.uturn.forward") }.help("Refazer (⇧⌘Z)").disabled(!e.podeRefazer || e.narrando != nil)
@@ -136,14 +144,14 @@ struct Roteiro: View {
                     Button("Parar") { e.tarefaNarracao?.cancel() }.help("O que já ficou pronto continua no projeto")
                 } else if let m = e.mensagem { Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                 Spacer()
-                let crus = porClipe.values.filter { $0.rascunho == true }.count
-                if crus > 0 { Label("\(crus) por revisar", systemImage: "sparkles").font(.caption).foregroundStyle(.orange).help("Rascunhos da IA que você ainda não editou nem marcou como revisados") }
+                let crus = porClipe.values.filter { $0.rascunho == true || $0.slideMudou == true }.count
+                if crus > 0 { Label("\(crus) por revisar", systemImage: "sparkles").font(.caption).foregroundStyle(.orange).help("Rascunhos da IA e slides que mudaram, ainda sem edição nem “Revisado”") }
                 if !fila.isEmpty { Text("\(fila.count) por gerar · \(Self.tempo(segundos)) de fala · leva uns \(Self.tempo(Self.espera(fila, tomadas)))").font(.caption).foregroundStyle(.secondary) }
                 Button { e.narrar(fila.map(\.id), tomadas: tomadas) } label: { Label(faltam.isEmpty ? "Tudo gerado" : fila.isEmpty ? "Nenhum marcado" : "Gerar áudio e legendas (\(fila.count))", systemImage: "waveform.badge.mic") }
                     .buttonStyle(.borderedProminent).disabled(fila.isEmpty || e.narrando != nil)
             }.padding(12)
         }
-        .frame(minWidth: 1110, minHeight: 420)
+        .frame(minWidth: 1250, minHeight: 420)
     }
 
     func rolar(_ r: ScrollViewProxy) {

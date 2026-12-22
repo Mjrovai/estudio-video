@@ -23,6 +23,10 @@ public struct Narracao: Codable, Equatable, Identifiable, Sendable {
     public var rascunho: Bool?
     /// O rascunho é uma tradução do texto da pessoa.
     public var traduzido: Bool?
+    /// A nota do PowerPoint de onde o texto veio, para saber depois quem mudou o quê.
+    public var nota: String?
+    /// A imagem do slide foi trocada e ninguém conferiu o texto ainda.
+    public var slideMudou: Bool?
     /// Lugares da última vez, para o som e as legendas acompanharem a imagem.
     /// Quanto a foto já foi alongada por causa da fala.
     var esticado: Double?

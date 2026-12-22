@@ -122,7 +122,7 @@ struct PainelNarracao: View {
             Text("Narração").font(sozinha ? .headline : .subheadline.bold())
             Text(n.clipe == nil ? "Começa em \(relogio(e.projeto.comeco(n)))" : "Acompanha esta imagem ou vídeo.").font(.caption).foregroundStyle(.secondary)
             if let c = n.clipe { Button { e.abrirRoteiro(em: c) } label: { Label("Ver todos no Roteiro…", systemImage: "list.bullet.rectangle") } }
-            CampoTexto(ler: { e.projeto.narracoes.first { $0.id == n.id }?.texto ?? "" }, gravar: { v in e.editarNarracao(n.id, texto: true) { $0.texto = v; $0.rascunho = nil } },
+            CampoTexto(ler: { e.projeto.narracoes.first { $0.id == n.id }?.texto ?? "" }, gravar: { v in e.editarNarracao(n.id, texto: true) { $0.texto = v; $0.rascunho = nil; $0.slideMudou = nil } },
                        pedirFoco: e.focarNarracao, focoAoAbrir: n.texto.isEmpty && e.narracaoRecente, chave: "painel")
                 .id(n.id).frame(height: 130)
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(.gray.opacity(0.35)))

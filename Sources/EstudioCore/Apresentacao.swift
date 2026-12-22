@@ -14,7 +14,7 @@ public enum ErroApresentacao: LocalizedError {
     }
 }
 
-public struct Slide: Sendable { public var titulo: String, notas: String, imagem: URL }
+public struct Slide: Sendable { public var titulo: String, notas: String, imagem: URL; public var id: Int? = nil }
 
 /// Lê um .pptx: cada slide visível vira uma imagem, com as suas notas. O arquivo original só é lido.
 public enum Apresentacao {
@@ -29,7 +29,7 @@ public enum Apresentacao {
         let copia = temp.appendingPathComponent("a.pptx")
         try fm.copyItem(at: arquivo, to: copia)
         progresso(0.05, "lendo as notas")
-        struct S: Decodable { var titulo: String, oculto: Bool, notas: String, texto: String }
+        struct S: Decodable { var id: Int, titulo: String, oculto: Bool, notas: String, texto: String }
         let todos: [S]
         do { todos = try JSONDecoder().decode([S].self, from: try await rodar(python(), ["-I", try script().path, copia.path])) }
         catch let e as ErroApresentacao { throw e } catch { throw ErroApresentacao.falhou("as notas não puderam ser lidas") }
@@ -64,7 +64,7 @@ public enum Apresentacao {
                 try Task.checkCancellation()
                 let u = destino.appendingPathComponent("\(base) - slide \(String(format: "%02d", i + 1)).png")
                 guard let p = pdf.page(at: i + 1), desenhar(p, em: u) else { throw ErroApresentacao.falhou("slide \(i + 1)") }
-                r.append(Slide(titulo: s.titulo, notas: limpar(s.notas), imagem: u))
+                r.append(Slide(titulo: s.titulo, notas: limpar(s.notas), imagem: u, id: s.id))
                 progresso(0.5 + 0.5 * Double(i + 1) / Double(visiveis.count), "desenhando os slides")
                 await Task.yield()
             }
@@ -135,10 +135,11 @@ extension Projeto {
         if i == nil { trilhas.insert(Trilha(nome: "Vídeo", tipo: .video), at: 0); i = 0 }
         var x = t
         for (k, s) in slides.enumerated() {
-            let c = Clipe(arquivo: s.arquivo, inicio: x, duracao: Imagens.duracaoPadrao, nome: "\(k + 1). \(s.slide.titulo.isEmpty ? "Slide" : String(s.slide.titulo.prefix(50)))")
+            var c = Clipe(arquivo: s.arquivo, inicio: x, duracao: Imagens.duracaoPadrao, nome: "\(k + 1). \(s.slide.titulo.isEmpty ? "Slide" : String(s.slide.titulo.prefix(50)))")
+            c.slide = s.slide.id
             trilhas[i!].clipes.append(c); x = c.fim
             if s.slide.notas.isEmpty { continue }
-            var n = Narracao(clipe: c.id, inicio: c.inicio); n.texto = s.slide.notas; n.voz = voz; n.lingua = lingua; n.lugarClipe = c.inicio
+            var n = Narracao(clipe: c.id, inicio: c.inicio); n.texto = s.slide.notas; n.nota = s.slide.notas; n.voz = voz; n.lingua = lingua; n.lugarClipe = c.inicio
             narracoes.append(n)
         }
     }
