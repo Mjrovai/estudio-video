@@ -27,6 +27,18 @@ final class Delegado: NSObject, NSApplicationDelegate {
         w.contentView = NSHostingView(rootView: JanelaPrincipal().environmentObject(estado))
         w.makeKeyAndOrderFront(nil); janelaTeste = w
         let espera = amb["ESTUDIO_ESPERA"].flatMap(Double.init) ?? 5
+        // ESTUDIO_FALA=arquivo.png: grava a janela "Gerar legendas da fala" e gera com as trilhas sugeridas
+        if let f = amb["ESTUDIO_FALA"] {
+            let h = NSHostingView(rootView: FolhaFala().environmentObject(estado).background(Color(nsColor: .windowBackgroundColor)))
+            h.frame = NSRect(origin: .zero, size: h.fittingSize)
+            let wf = NSWindow(contentRect: h.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            wf.isReleasedWhenClosed = false; wf.contentView = h; wf.orderFront(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                if let rep = h.bitmapImageRepForCachingDisplay(in: h.bounds) { h.cacheDisplay(in: h.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: f)) }
+                wf.close()
+                estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
+            }
+        }
         if amb["ESTUDIO_TESTE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarEdicao(estado, w) } }
         // ESTUDIO_EXPORTA=saida.mp4,en: escolhe a legenda no menu da janela de exportar e exporta em 720p
         if let x = amb["ESTUDIO_EXPORTA"]?.split(separator: ",").map(String.init), x.count == 2 {
@@ -162,6 +174,7 @@ struct EstudioApp: App {
                 Button("Próximo marcador  (⌥→)") { estado.irMarcador(proximo: true) }
                 Button("Tirar todos os marcadores") { estado.tirarTodosMarcadores() }.disabled(estado.projeto.marcadores.isEmpty)
                 Divider()
+                Button("Gerar legendas da fala…") { estado.folhaFala = true }.disabled(estado.transcrevendo != nil)
                 Button("Nova legenda no cursor") { estado.novaLegenda() }
                 Divider()
                 Button("Nova trilha de vídeo") { estado.adicionarTrilha(.video) }

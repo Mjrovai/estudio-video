@@ -177,6 +177,7 @@ struct MenuLegendas: View {
     @EnvironmentObject var e: Estado
     var body: some View {
         Button("Nova legenda no cursor") { e.novaLegenda() }
+        Button("Gerar legendas da fala…") { e.folhaFala = true }.disabled(e.transcrevendo != nil)
         Button("Importar legendas (.srt)…") { e.importarLegendas() }
         Button("Exportar legendas (SRT e VTT)…") { e.exportarLegendas() }.disabled(e.projeto.legendas.isEmpty)
     }
@@ -351,7 +352,7 @@ struct SecaoLegendasProjeto: View {
     var body: some View {
         Text("Legendas").font(.subheadline.bold())
         if e.projeto.legendas.isEmpty {
-            Text("Nenhuma. Importe um .srt ou crie uma no cursor.").font(.caption).foregroundStyle(.secondary)
+            Text("Nenhuma. Gere a partir da fala, importe um .srt ou crie uma no cursor.").font(.caption).foregroundStyle(.secondary)
         }
         ForEach(e.projeto.legendas, id: \.lingua) { ls in
             HStack {
@@ -371,6 +372,7 @@ struct SecaoLegendasProjeto: View {
             }
             .help("Língua desenhada na imagem do vídeo exportado. Os arquivos SRT e VTT de todas as línguas saem junto com o vídeo.")
         }
+        Button { e.folhaFala = true } label: { Label("Gerar da fala…", systemImage: "waveform.badge.mic") }.disabled(e.transcrevendo != nil)
         HStack {
             Button("Importar .srt…") { e.importarLegendas() }
             Button("Nova no cursor") { e.novaLegenda() }

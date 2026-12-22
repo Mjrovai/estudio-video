@@ -58,6 +58,16 @@ final class Contador: @unchecked Sendable { var v = -1 }
                     try ArquivoLegenda.vtt(ls.itens).write(to: base.appendingPathExtension(ls.lingua).appendingPathExtension("vtt"), atomically: true, encoding: .utf8)
                     print("\(ls.lingua): \(ls.itens.count) legendas")
                 }
+            case "transcreve":
+                // legendas da fala: transcreve projeto.json saida.srt pt "Narração,MJRoBot" ["nomes"]
+                guard args.count >= 5 else { uso() }
+                let nomesT = Set(args[4].components(separatedBy: ","))
+                let ids = Set(p.trilhas.filter { nomesT.contains($0.nome) }.map(\.id))
+                let tarefa = Task { try await Transcricao.legendas(p, pasta: pasta, trilhas: ids, lingua: args[3], nomes: args.count > 5 ? args[5] : "") }
+                if let c = ProcessInfo.processInfo.environment["CANCELA"].flatMap(Double.init) { Task { try? await Task.sleep(for: .seconds(c)); tarefa.cancel() } }   // teste do Cancelar
+                let ls = try await tarefa.value
+                try ArquivoLegenda.srt(ls).write(to: URL(fileURLWithPath: args[2]), atomically: true, encoding: .utf8)
+                print("\(ls.count) legendas")
             case "ouve-player":
                 // Mede o som como o player o toca (com o reforço do player), sem tocar nada: nível em janelas de 5 s.
                 let m = try await Montador.montar(p, pasta: pasta)

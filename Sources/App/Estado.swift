@@ -18,6 +18,9 @@ final class Estado: ObservableObject {
         didSet { if legendaSel != nil { selecao = nil } }
     }
     @Published var linguaVista: String?        // língua das legendas na linha do tempo e no preview
+    @Published var folhaFala = false           // janela "Gerar legendas da fala" aberta
+    @Published var transcrevendo: Double?      // andamento da transcrição
+    var tarefaFala: Task<Void, Never>?
     var edicaoTexto: String?                   // legenda cujo texto está sendo digitado (um desfazer só)
     @Published var trilhaAtiva: String?
     @Published var cabeca: Double = 0          // posição do cursor de reprodução, em segundos
