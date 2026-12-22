@@ -204,6 +204,7 @@ struct Faixa: View {
             MenuMarcadores(aqui: mouse.v)
             Divider()
             Menu("Novo título") { MenuTitulos() }
+            MenuEspaco(e: e)
             MenuLegendas()
         }
         .overlay(alignment: .bottom) { Divider() }

@@ -220,7 +220,8 @@ struct EstudioApp: App {
                 Button("Próximo marcador  (⌥→)") { estado.irMarcador(proximo: true) }
                 Button("Tirar todos os marcadores") { estado.tirarTodosMarcadores() }.disabled(estado.projeto.marcadores.isEmpty)
                 Divider()
-                Menu("Novo título") { ForEach(ModeloTitulo.allCases, id: \.self) { m in Button(m.rawValue) { estado.novoTitulo(m) } } }
+                Menu("Novo título") { MenuTitulos().environmentObject(estado) }
+                MenuEspaco(e: estado)
                 Divider()
                 Button("Gerar legendas da fala…") { estado.folhaFala = true }.disabled(estado.transcrevendo != nil)
                 Button("Traduzir legendas…") { estado.folhaTraducao = true }.disabled(estado.projeto.legendas.isEmpty || estado.traduzindo != nil)

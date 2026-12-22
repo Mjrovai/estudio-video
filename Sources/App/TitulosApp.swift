@@ -22,6 +22,29 @@ extension Estado {
         mensagem = "\(m.rawValue): escreva o texto no painel da direita."
     }
 
+    /// Título de abertura antes do vídeo: empurra tudo e põe o título no espaço aberto.
+    func tituloAntes() {
+        var t = Titulo.abertura(em: 0); t.fundo = .tela; t.entrada = .suave
+        mudar { $0.abrirEspaco(em: 0, de: t.duracao); $0.titulos.append(t) }
+        tituloSel = t.id
+        player.pause(); irPara(t.transicao + 0.05)
+        mensagem = "O vídeo, os sons e as legendas foram 4 s para a frente. Escreva o título no painel da direita."
+    }
+
+    func abrirEspaco(_ d: Double) {
+        let t = cabeca
+        mudar { $0.abrirEspaco(em: t, de: d) }
+        mensagem = "Tudo depois do cursor foi \(String(format: "%g", d)) s para a frente, em todas as trilhas."
+    }
+
+    func fecharEspaco() {
+        let t = cabeca
+        guard projeto.vazio(em: t) != nil else { mensagem = "Não há espaço vazio em todas as trilhas no cursor."; return }
+        var d = 0.0
+        mudar { d = $0.fecharEspaco(em: t) }
+        mensagem = "Espaço de \(String(format: "%.1f", d)) s fechado."
+    }
+
     /// Muda um título. `juntar`: teclas ou movimentos seguidos viram um só desfazer.
     func mudarTitulo(_ id: String, juntar: Bool = false, _ f: (inout Titulo) -> Void) {
         guard let i = projeto.titulos.firstIndex(where: { $0.id == id }) else { return }
@@ -48,7 +71,45 @@ extension Estado {
 
 struct MenuTitulos: View {
     @EnvironmentObject var e: Estado
-    var body: some View { ForEach(ModeloTitulo.allCases, id: \.self) { m in Button(m.rawValue) { e.novoTitulo(m) } } }
+    var body: some View {
+        Button("Título antes do vídeo (empurra tudo)") { e.tituloAntes() }
+        Divider()
+        ForEach(ModeloTitulo.allCases, id: \.self) { m in Button(m == .creditos ? m.rawValue : "\(m.rawValue), no cursor") { e.novoTitulo(m) } }
+    }
+}
+
+/// Empurrar ou puxar todas as trilhas a partir do cursor.
+struct MenuEspaco: View {
+    let e: Estado
+    var body: some View {
+        Menu("Empurrar tudo a partir do cursor") { ForEach([1.0, 2, 4, 5, 10], id: \.self) { d in Button("\(Int(d)) s") { e.abrirEspaco(d) } } }
+        Button("Fechar o espaço vazio no cursor") { e.fecharEspaco() }
+    }
+}
+
+/// Cores prontas, com um clique, e o seletor do macOS para as outras.
+struct EscolhaCor: View {
+    let nome: String
+    let atual: String
+    let livre: Binding<Color>
+    let escolher: (String) -> Void
+    static let prontas = [("Branco", "#FFFFFF"), ("Preto", "#000000"), ("Cinza", "#8E8E93"), ("Azul-marinho", "#0B2A4A"), ("Azul", "#1E88E5"), ("Verde", "#2E9E5B"),
+                          ("Amarelo", "#FFD60A"), ("Laranja", "#F28C28"), ("Vermelho", "#E03131"), ("Rosa", "#E64980"), ("Roxo", "#7048E8"), ("Marrom", "#8A5A2B")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack { Text(nome); Spacer(); ColorPicker("Outra", selection: livre, supportsOpacity: false).font(.caption) }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 6), count: 6), alignment: .leading, spacing: 6) {
+                ForEach(Self.prontas, id: \.1) { c in
+                    let sel = c.1 == atual.uppercased()
+                    Button { escolher(c.1) } label: {
+                        RoundedRectangle(cornerRadius: 5).fill(Color(cgColor: DesenhoTitulo.cor(c.1)))
+                            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(sel ? Color.accentColor : Color.secondary.opacity(0.5), lineWidth: sel ? 3 : 1))
+                            .frame(width: 24, height: 20)
+                    }.buttonStyle(.plain).help(c.0).accessibilityLabel("\(nome): \(c.0)")
+                }
+            }
+        }
+    }
 }
 
 // MARK: - Linha do tempo
@@ -253,11 +314,11 @@ struct PainelTitulo: View {
             Text("Tamanho"); Slider(value: liga(\.tamanho, juntar: true), in: 3...20)
             Text(String(format: "%.0f", t.tamanho)).font(.system(.caption, design: .monospaced)).frame(width: 22)
         }
-        ColorPicker("Cor da letra", selection: cor(\.cor), supportsOpacity: false)
+        EscolhaCor(nome: "Cor da letra", atual: t.cor, livre: cor(\.cor)) { c in e.mudarTitulo(t.id) { $0.cor = c } }
         Picker("Fundo", selection: liga(\.fundo)) {
             Text("Nenhum").tag(Titulo.Fundo.nenhum); Text("Caixa").tag(Titulo.Fundo.caixa); Text("Tela toda").tag(Titulo.Fundo.tela)
         }.pickerStyle(.segmented)
-        if t.fundo != .nenhum { ColorPicker("Cor do fundo", selection: cor(\.corFundo), supportsOpacity: false) }
+        if t.fundo != .nenhum { EscolhaCor(nome: "Cor do fundo", atual: t.corFundo, livre: cor(\.corFundo)) { c in e.mudarTitulo(t.id) { $0.corFundo = c } } }
         if t.fundo == .caixa { HStack { Text("Opacidade"); Slider(value: liga(\.opacidadeFundo, juntar: true), in: 0.1...1) } }
         Divider()
         Text("Lugar na tela").font(.subheadline.bold())

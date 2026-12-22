@@ -168,3 +168,6 @@ Cada projeto novo é uma pasta: `projeto.json`, `midias/` (cópias; no mesmo dis
 ## Títulos (22/12/2026)
 
 Lista `titulos` no projeto.json, numa trilha própria. Três modelos: abertura, letreiro (nome e cargo) e créditos finais (depois do fim do vídeo, com fundo preto automático). O mesmo desenho serve ao preview e à exportação. O exportador grava sempre a taxa completa de quadros, também sobre imagem parada.
+
+- "Título antes do vídeo" abre 4 s no começo e empurra clipes, títulos, legendas e marcadores (`Espaco.swift`). "Empurrar tudo a partir do cursor" faz o mesmo em qualquer ponto, dividindo os clipes que o atravessam.
+- Cores: paleta pronta no painel, além do seletor do macOS.

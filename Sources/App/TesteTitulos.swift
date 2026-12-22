@@ -3,6 +3,8 @@ import AVKit
 import EstudioCore
 import SwiftUI
 
+private func Projeto_semUltimoTitulo(_ p: Projeto) -> Projeto { var q = p; q.titulos.removeLast(); return q }
+
 /// ESTUDIO_TITULO=1 (modo de captura): cria títulos, edita e arrasta na tela e na linha do tempo, só na janela de teste.
 @MainActor func testarTitulos(_ e: Estado, _ w: NSWindow) async {
     func diz(_ nome: String, _ ok: Bool, _ extra: String = "") {
@@ -54,6 +56,32 @@ import SwiftUI
     try? e.projeto.gravar(u)
     diz("gravar e reabrir", (try? Projeto.abrir(u))?.titulos == e.projeto.titulos); try? FileManager.default.removeItem(at: u)
     e.tituloSel = e.projeto.titulos[1].id; e.irPara(8); await espera(1)
+    // cor: aciona o seletor como o painel de cores do macOS faz
+    func pocos(_ v: NSView) -> [NSColorWell] { ((v as? NSColorWell).map { [$0] } ?? []) + v.subviews.flatMap(pocos) }
+    let ps = pocos(raiz)
+    diz("seletores de cor na tela", ps.count >= 1, "\(ps.count)")
+    if let p = ps.first {
+        // o amarelo é o 1º da 2ª fila, abaixo do nome; clica de verdade e lê a cor do título e a do desenho
+        let r = p.convert(p.bounds, to: nil), px = pv.convert(pv.bounds, to: nil).maxX + 14 + 12
+        let y0 = H - r.minY + 5 + 10
+        mouse(.leftMouseDown, px, y0 + 26); mouse(.leftMouseUp, px, y0 + 26); await espera()
+        diz("clique no amarelo", e.projeto.titulos[1].cor == "#FFD60A", e.projeto.titulos[1].cor)
+    }
+    // empurrar tudo
+    func tempos(_ p: Projeto) -> [Double] { p.trilhas.flatMap(\.clipes).map(\.inicio) + p.titulos.map(\.inicio) + p.legendas.flatMap(\.itens).map(\.inicio) }
+    let base = e.projeto; e.tituloAntes()
+    let dep = e.projeto
+    diz("título antes empurra tudo 4 s", zip(tempos(base), tempos(Projeto_semUltimoTitulo(dep))).allSatisfy { abs($1 - $0 - 4) < 0.001 } && dep.titulos.last?.inicio == 0 && abs(dep.duracao - base.duracao - 4) < 0.001)
+    e.desfazerUltima(); diz("um desfazer volta", e.projeto == base)
+    e.irPara(9); e.abrirEspaco(5)
+    let c0 = base.trilhas[0].clipes.count, c1 = e.projeto.trilhas[0].clipes.count
+    diz("empurrar no meio divide o clipe do cursor", c1 == c0 + 1 && abs(e.projeto.duracao - base.duracao - 5) < 0.001, "\(c0) → \(c1) clipes")
+    e.desfazerUltima()
+    e.irPara(0); e.abrirEspaco(5); e.irPara(2); e.fecharEspaco()
+    diz("fechar o espaço volta ao que era", zip(tempos(base), tempos(e.projeto)).allSatisfy { abs($0 - $1) < 1.6 }, "duração \(e.projeto.duracao)")
+    e.desfazerUltima(); e.desfazerUltima(); diz("desfazer os dois", e.projeto == base)
+    if ProcessInfo.processInfo.environment["ESTUDIO_TITULO"] == "2" { e.tituloAntes(); try? e.projeto.gravar(URL(fileURLWithPath: ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"]! + ".json")) }
+    await espera(0.5)
     // a barra de botões, sozinha (na captura da janela o player a cobre), na largura mínima do meio e numa folgada
     for larg in [560.0, 700, 800] {
         let h = NSHostingView(rootView: Transporte().environmentObject(e).frame(width: larg).background(Color(nsColor: .windowBackgroundColor)))
