@@ -58,6 +58,22 @@ final class Contador: @unchecked Sendable { var v = -1 }
                     try ArquivoLegenda.vtt(ls.itens).write(to: base.appendingPathExtension(ls.lingua).appendingPathExtension("vtt"), atomically: true, encoding: .utf8)
                     print("\(ls.lingua): \(ls.itens.count) legendas")
                 }
+            case "junta":
+                // cria a pasta do projeto, com mídias e legendas: junta projeto.json pasta-nova [legenda.pt.srt …]
+                guard args.count >= 3 else { uso() }
+                let nova = URL(fileURLWithPath: args[2]).standardizedFileURL
+                guard !FileManager.default.fileExists(atPath: nova.path) else { print("já existe: \(nova.path)"); exit(1) }
+                var q = p
+                for f in args.dropFirst(3) {
+                    let u = URL(fileURLWithPath: f)
+                    guard let l = ArquivoLegenda.lingua(do: u) else { print("língua? \(f)"); exit(1) }
+                    q.legendas.removeAll { $0.lingua == l }
+                    q.legendas.append(Legendas(lingua: l, itens: ArquivoLegenda.lerSRT(try String(contentsOf: u, encoding: .utf8))))
+                }
+                if q.nome == "Sem título" { q.nome = nova.lastPathComponent }
+                let j = try PastaProjeto.juntar(q, de: pasta, em: nova)
+                try PastaProjeto.gravar(j.projeto, em: nova)
+                print("\(nova.path): \(j.copiadas) mídias, legendas \(j.projeto.legendas.map { "\($0.lingua) (\($0.itens.count))" }.joined(separator: ", ")); faltam: \(j.faltam)")
             case "traduz":
                 // traduz projeto.json entrada.srt saida.srt de para [modelo] ["nomes"]
                 guard args.count >= 6 else { uso() }
