@@ -204,7 +204,7 @@ public enum Limpeza {
         }
         return juntos.compactMap { d, e, m, n in
             let (x, y) = limites(ps, fs[d].lowerBound, fs[e].upperBound - 1)
-            return y - x >= (m == .pessoal ? 0.3 : 4) ? Corte(x, y, m, nota: n, atencao: false) : nil
+            return y - x >= (m == .pessoal ? 0.3 : 4) ? Corte(x, y, m, nota: n, atencao: m == .tecnico || m == .conversa)   // o modelo confunde demonstração com problema : nil
         }
     }
 

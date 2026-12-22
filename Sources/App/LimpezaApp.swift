@@ -388,13 +388,13 @@ struct JanelaLimpeza: View {
     }
 
     func linha(_ a: String, _ g: Gravacao, _ c: Corte) -> some View {
-        let fora = e.projeto.cortado(a, c), aberta = corteSel.v == c.id
+        let fora = e.projeto.cortado(a, c), aberta = corteSel.v == c.id, daIA = c.motivo == .tecnico || c.motivo == .conversa
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Text(tempoCurto(c.inicio)).font(.system(.callout, design: .monospaced)).bold()
                 Text(c.duracao < 10 ? String(format: "%.1f s", c.duracao).replacingOccurrences(of: ".", with: ",") : c.duracao < 60 ? "\(Int(c.duracao)) s" : tempoCurto(c.duracao) + " min").font(.callout).foregroundStyle(.secondary)
                 Text(c.motivo.nome).font(.caption).padding(.horizontal, 6).padding(.vertical, 1).background(Capsule().fill(c.motivo.cor.opacity(0.2)))
-                if c.atencao { Label(c.nota, systemImage: "eye").font(.caption).foregroundStyle(.orange).help("Pode ser parte da aula: veja antes de cortar") }
+                if c.atencao { Label(daIA ? "pode ser demonstração" : c.nota, systemImage: "eye").font(.caption).foregroundStyle(.orange).help("Pode ser parte da aula: veja antes de cortar") }
                 Spacer()
                 if fora { Text("já cortado").font(.caption).foregroundStyle(.secondary); Button("Trazer de volta") { e.trazer([c]) }.controlSize(.small) }
                 else {
@@ -402,7 +402,7 @@ struct JanelaLimpeza: View {
                     Button { escolher(g, c); e.decidir([c.id], c.cortar == false ? nil : false) } label: { Text("Manter") }.controlSize(.small).buttonStyle(Escolha(ligado: c.cortar == false, cor: .green))
                 }
             }
-            if !c.nota.isEmpty && !c.atencao { Text(c.nota).font(.callout) }
+            if !c.nota.isEmpty && (!c.atencao || daIA) { Text(c.nota).font(.callout) }
             Text(resumo(g, c)).font(.callout).foregroundStyle(.secondary).lineLimit(aberta ? 4 : 2)
             if aberta && !fora {
                 HStack(spacing: 8) {
