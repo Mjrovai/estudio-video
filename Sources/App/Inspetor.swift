@@ -94,6 +94,20 @@ struct Inspetor: View {
         TextField("Nome", text: Binding(get: { e.projeto.nome }, set: { v in e.arrastar { $0.nome = v } }))
         Text("\(e.projeto.formato.largura)×\(e.projeto.formato.altura), \(e.projeto.formato.fps) quadros/s · \(relogio(e.projeto.duracao))")
             .font(.caption).foregroundStyle(.secondary)
+        if let u = e.url {
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: "folder").foregroundStyle(.secondary)
+                Text(Estado.curto(u.deletingLastPathComponent())).font(.caption).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+                Spacer()
+                Button("Mostrar") { e.mostrarPasta() }.font(.caption).help("Abrir a pasta do projeto no Finder")
+            }
+            if !PastaProjeto.eh(u) {
+                Button("Juntar tudo numa pasta…") { e.salvar(como: true) }
+                    .help("Cria uma pasta com a montagem, as mídias e as legendas. Este projeto e os arquivos originais ficam como estão.")
+            }
+        } else {
+            Text("Ainda não salvo. ⌘S cria a pasta do projeto.").font(.caption).foregroundStyle(.secondary)
+        }
         Divider()
         Text("Trilhas").font(.subheadline.bold())
         ForEach(Array(e.projeto.trilhas.enumerated()), id: \.element.id) { i, t in

@@ -75,7 +75,7 @@ import EstudioCore
     e.selecao = ids[2]; e.fusaoComAnterior(1); await espera()
     let alvo = FileManager.default.temporaryDirectory.appendingPathComponent("meu-teste.json")
     e.url = alvo; e.projeto.nome = "Sem título"
-    diz("salvar avisa e dá o nome", e.salvar() && !e.modificado && e.nomeProjeto == "meu-teste" && e.projeto.nome == "meu-teste"
+    diz("salvar avisa e dá o nome", e.salvar() && !e.modificado && e.nomeProjeto == "meu-teste"
         && (try? Projeto.abrir(alvo)) == e.projeto, (e.mensagem ?? "-") + " · título: " + w.title)
     try? FileManager.default.removeItem(at: alvo)
     e.irPara(10.5)

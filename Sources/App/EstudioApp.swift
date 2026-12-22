@@ -39,6 +39,20 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
             }
         }
+        // ESTUDIO_PASTA=pasta nova: salva o projeto numa pasta e confere
+        if let d = amb["ESTUDIO_PASTA"] {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                let nova = URL(fileURLWithPath: d), antes = estado.projeto.duracao
+                estado.mudar { $0.nome += " " }; estado.copiar()
+                func inteiro(_ p: Projeto) -> Bool { p.todasAsMidias.allSatisfy { $0.hasPrefix("midias/") && FileManager.default.fileExists(atPath: nova.appendingPathComponent($0).path) } }
+                let ok = estado.salvar(naPasta: nova)
+                print(ok && inteiro(estado.projeto) && !estado.modificado ? "ok salvar na pasta" : "FALHA salvar", estado.mensagem ?? "-")
+                estado.desfazerUltima(); print(inteiro(estado.projeto) ? "ok desfazer depois de salvar" : "FALHA desfazer")
+                let de2 = estado.salvar(); print(de2 && estado.mensagem?.contains("copiada") == false ? "ok salvar de novo sem copiar" : "FALHA 2", estado.mensagem ?? "-")
+                estado.abrir(nova); print(inteiro(estado.projeto) && estado.projeto.duracao == antes && estado.nomeProjeto == nova.lastPathComponent ? "ok abrir pela pasta" : "FALHA abrir", estado.mensagem ?? "sem avisos")
+            }
+        }
         // ESTUDIO_TRADUZ=base: grava base-folha.png, traduz para o inglês e o espanhol, edita uma linha na revisão e grava base-revisao.png
         if let b = amb["ESTUDIO_TRADUZ"] {
             func foto(_ v: NSView, _ f: String) {
@@ -162,6 +176,12 @@ struct EstudioApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Novo projeto") { estado.novo() }.keyboardShortcut("n")
                 Button("Abrir…") { estado.abrir() }.keyboardShortcut("o")
+                Menu("Abrir recente") {
+                    ForEach(Estado.recentes, id: \.path) { u in
+                        Button("\(Estado.nome(do: u))  (\(Estado.curto(u.deletingLastPathComponent())))") { if estado.confirmarDescarte() { estado.abrir(u) } }
+                    }
+                }
+                Button("Mostrar a pasta do projeto") { estado.mostrarPasta() }.disabled(estado.url == nil)
                 Divider()
                 Button("Importar mídia…") { estado.importar() }.keyboardShortcut("i")
                 Button("Importar legendas (.srt)…") { estado.importarLegendas() }

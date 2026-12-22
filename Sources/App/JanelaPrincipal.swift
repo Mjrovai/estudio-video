@@ -34,7 +34,7 @@ struct JanelaPrincipal: View {
                     if let u = try? await i.loadItem(forTypeIdentifier: "public.file-url") as? Data, let url = URL(dataRepresentation: u, relativeTo: nil) { urls.append(url) }
                 }
                 // projeto.json abre o projeto; outras mídias vão para a biblioteca
-                if let j = urls.first(where: { $0.pathExtension == "json" }) { if e.confirmarDescarte() { e.abrir(j) } } else { await e.importar(urls) }
+                if let j = urls.first(where: { $0.pathExtension == "json" || FileManager.default.fileExists(atPath: $0.appendingPathComponent("projeto.json").path) }) { if e.confirmarDescarte() { e.abrir(j) } } else { await e.importar(urls) }
             }
             return true
         }

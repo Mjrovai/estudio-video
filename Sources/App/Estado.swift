@@ -593,18 +593,24 @@ final class Estado: ObservableObject {
         guard confirmarDescarte() else { return }
         let painel = NSOpenPanel()
         painel.allowedContentTypes = [.json]
-        painel.message = "Abra o projeto.json de um projeto"
+        painel.canChooseDirectories = true
+        painel.message = "Escolha a pasta do projeto (ou o projeto.json dentro dela)"
+        painel.directoryURL = Estado.pastaDosProjetos()
         guard painel.runModal() == .OK, let u = painel.url else { return }
         abrir(u)
     }
 
-    func abrir(_ u: URL) {
+    func abrir(_ escolhido: URL) {
+        let u = PastaProjeto.arquivo(escolhido)
+        guard FileManager.default.fileExists(atPath: u.path) else { mensagem = "\(escolhido.lastPathComponent) não é a pasta de um projeto do Estúdio."; return }
         do {
             projeto = try Projeto.abrir(u)
             url = u; selecao = nil; legendaSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false
             trilhaAtiva = projeto.trilhas.first?.id
             cabeca = 0; remontar()
-            NSDocumentController.shared.noteNewRecentDocumentURL(u)
+            lembrar(u)
+            let faltam = projeto.todasAsMidias.map { Projeto.url($0, pasta: pasta) }.filter { !FileManager.default.fileExists(atPath: $0.path) }
+            mensagem = faltam.isEmpty ? nil : "Não achei \(faltam.count) mídia(s): \(faltam.map(\.lastPathComponent).joined(separator: ", "))"
         } catch {
             mensagem = "Não consegui abrir: \(error.localizedDescription)"
         }
@@ -612,35 +618,75 @@ final class Estado: ObservableObject {
 
     @discardableResult
     func salvar(como: Bool = false) -> Bool {
-        var destino = url
-        if destino == nil || como {
-            let painel = NSSavePanel()
-            painel.nameFieldStringValue = "projeto.json"
-            painel.allowedContentTypes = [.json]
-            painel.message = "Guarde o projeto.json na pasta do projeto (as mídias de dentro dela ficam com caminho relativo)"
-            guard painel.runModal() == .OK, let u = painel.url else { return false }
-            destino = u
-        }
-        guard let destino else { return false }
-        do {
-            // caminhos relativos à pasta antiga viram absolutos se a pasta mudou
-            var p = projeto
-            if p.nome == "Sem título" { p.nome = Estado.nome(do: destino) }
-            let antiga = pasta, nova = destino.deletingLastPathComponent()
-            if antiga.standardizedFileURL != nova.standardizedFileURL {
-                for i in p.trilhas.indices { for j in p.trilhas[i].clipes.indices where !p.trilhas[i].clipes[j].arquivo.hasPrefix("/") {
-                    p.trilhas[i].clipes[j].arquivo = antiga.appendingPathComponent(p.trilhas[i].clipes[j].arquivo).standardizedFileURL.path
-                } }
-                p.midias = p.midias.map { $0.hasPrefix("/") ? $0 : antiga.appendingPathComponent($0).standardizedFileURL.path }
+        if let u = url, !como {
+            // projeto antigo, com um .json solto: continua onde está, com as mídias onde estão
+            if !PastaProjeto.eh(u) {
+                do { try projeto.gravar(u) } catch { mensagem = "Não consegui salvar: \(error.localizedDescription)"; return false }
+                modificado = false; lembrar(u)
+                mensagem = "Salvo: \(Estado.curto(u)). Para ter mídias e legendas juntas: Arquivo → Salvar como…"
+                return true
             }
-            try p.gravar(destino)
-            projeto = p; url = destino; modificado = false
-            mensagem = "Salvo: \((destino.path as NSString).abbreviatingWithTildeInPath)"
+            return salvar(naPasta: u.deletingLastPathComponent())
+        }
+        let painel = NSSavePanel()
+        painel.title = "Salvar projeto"; painel.prompt = "Criar pasta"
+        painel.nameFieldLabel = "Nome do projeto:"
+        painel.nameFieldStringValue = nomeProjeto == "Sem título" ? "Meu projeto" : nomeProjeto
+        painel.message = "Cria uma pasta com este nome, com a montagem, as mídias e as legendas. Os arquivos originais não são mexidos."
+        painel.directoryURL = Estado.pastaDosProjetos()
+        guard painel.runModal() == .OK, let u = painel.url else { return false }
+        if FileManager.default.fileExists(atPath: u.path) {
+            let a = NSAlert(); a.messageText = "Já existe \(u.lastPathComponent) nesse lugar."
+            a.informativeText = "Para não misturar nem apagar nada, escolha outro nome."; a.runModal()
+            return salvar(como: como)
+        }
+        UserDefaults.standard.set(u.deletingLastPathComponent().path, forKey: "pastaDosProjetos")
+        return salvar(naPasta: u)
+    }
+
+    /// Salva numa pasta de projeto: traz as mídias que estão fora, grava a montagem e as legendas.
+    func salvar(naPasta nova: URL) -> Bool {
+        do {
+            let r = try PastaProjeto.juntar(projeto, de: pasta, em: nova)
+            var p = r.projeto
+            if p.nome == "Sem título" { p.nome = nova.lastPathComponent }
+            try PastaProjeto.gravar(p, em: nova)
+            // o desfazer e o que foi copiado com ⌘C também passam a apontar para as cópias
+            for i in desfazer.indices { desfazer[i].trocar(r.troca) }
+            for i in refazer.indices { refazer[i].trocar(r.troca) }
+            for i in transferencia.indices { if let n = r.troca[transferencia[i].clipe.arquivo] { transferencia[i].clipe.arquivo = n } }
+            projeto = p; url = nova.appendingPathComponent("projeto.json"); modificado = false
+            lembrar(url!)
+            if !r.troca.isEmpty { remontar() }
+            mensagem = "Salvo na pasta \(Estado.curto(nova))" + (r.copiadas > 0 ? " · \(r.copiadas) mídia(s) copiada(s) para ela" : "")
+                + (r.faltam.isEmpty ? "" : " · NÃO ACHEI: \(r.faltam.joined(separator: ", "))")
             return true
         } catch {
             mensagem = "Não consegui salvar: \(error.localizedDescription)"; return false
         }
     }
+
+    static func curto(_ u: URL) -> String { (u.path as NSString).abbreviatingWithTildeInPath }
+
+    /// Onde os projetos ficam: a última pasta usada, ou ~/video/projetos.
+    static func pastaDosProjetos() -> URL {
+        if let p = UserDefaults.standard.string(forKey: "pastaDosProjetos"), FileManager.default.fileExists(atPath: p) { return URL(fileURLWithPath: p) }
+        let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("video/projetos")
+        try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+        return u
+    }
+
+    /// Últimos projetos, para o menu Abrir recente.
+    static var recentes: [URL] {
+        (UserDefaults.standard.stringArray(forKey: "recentes") ?? []).map { URL(fileURLWithPath: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+    func lembrar(_ u: URL) {
+        if ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"] != nil { return }   // testes não entram na lista
+        let l = [u.standardizedFileURL.path] + Estado.recentes.map(\.path).filter { $0 != u.standardizedFileURL.path }
+        UserDefaults.standard.set(Array(l.prefix(10)), forKey: "recentes")
+    }
+
+    func mostrarPasta() { if let u = url { NSWorkspace.shared.open(u.deletingLastPathComponent()) } }
 
     func confirmarDescarte() -> Bool {
         guard modificado else { return true }
@@ -660,6 +706,11 @@ final class Estado: ObservableObject {
         let base = nomeProjeto
         painel.nameFieldStringValue = base + (pre.nome.contains("Celular") ? "-leve" : "") + ".mp4"
         painel.allowedContentTypes = [.mpeg4Movie]
+        if PastaProjeto.eh(url) {
+            let v = pasta.appendingPathComponent("videos")
+            try? FileManager.default.createDirectory(at: v, withIntermediateDirectories: true)
+            painel.directoryURL = v
+        }
         let (vista, menu) = escolhaLegenda()
         if !projeto.legendas.isEmpty { painel.accessoryView = vista }
         guard painel.runModal() == .OK, let saida = painel.url else { return }

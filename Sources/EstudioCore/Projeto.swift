@@ -141,7 +141,7 @@ public func ganho(_ db: Double) -> Float { db <= -80 ? 0 : Float(min(1, pow(10, 
 public extension Projeto {
     /// Resolve o caminho de um clipe em relação à pasta do projeto.
     func url(de clipe: Clipe, pasta: URL) -> URL { Projeto.url(clipe.arquivo, pasta: pasta) }
-    static func url(_ arquivo: String, pasta: URL) -> URL {
+    public static func url(_ arquivo: String, pasta: URL) -> URL {
         arquivo.hasPrefix("/") ? URL(fileURLWithPath: arquivo) : pasta.appendingPathComponent(arquivo)
     }
 }

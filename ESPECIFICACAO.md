@@ -160,3 +160,7 @@ Predefinições:
 4. Preciso suportar outro idioma de interface além do português?
 5. Mac mínimo (chip, versão do macOS)?
 6. Uma aula gravada do Meet (com os slides em PDF) para usar como teste da etapa 2b.
+
+## Pasta do projeto (22/12/2026)
+
+Cada projeto novo é uma pasta: `projeto.json`, `midias/` (cópias; no mesmo disco o macOS clona e não gasta espaço), `legendas/` (um .srt por língua, atualizado ao salvar) e `videos/` (lugar sugerido para exportar). Os originais nunca são movidos nem apagados. Os caminhos são relativos: a pasta pode mudar de lugar ou de computador. Projetos antigos, com um .json solto, continuam funcionando como estavam; "Salvar como…" cria a pasta.
