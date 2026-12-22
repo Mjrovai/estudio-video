@@ -26,6 +26,7 @@ import SwiftUI
     let ox = q.midX - CGFloat(f.largura) * s / 2, oy = q.midY - CGFloat(f.altura) * s / 2
     func naTela(_ t: Titulo) -> CGPoint { let b = DesenhoTitulo.bloco(t, largura: f.largura, altura: f.altura); return CGPoint(x: ox + b.midX * s, y: oy + b.midY * s) }
 
+    FileHandle.standardError.write("player \(q)\n".data(using: .utf8)!)
     let dur = e.projeto.duracao
     e.irPara(1); e.novoTitulo(.abertura); await espera()
     diz("abertura no cursor", e.projeto.titulos.count == 1 && e.projeto.titulos[0].inicio == 1 && e.tituloSelecionado == 0)
@@ -54,7 +55,7 @@ import SwiftUI
     diz("gravar e reabrir", (try? Projeto.abrir(u))?.titulos == e.projeto.titulos); try? FileManager.default.removeItem(at: u)
     e.tituloSel = e.projeto.titulos[1].id; e.irPara(8); await espera(1)
     // a barra de botões, sozinha (na captura da janela o player a cobre), na largura mínima do meio e numa folgada
-    for larg in [560.0, 800] {
+    for larg in [560.0, 700, 800] {
         let h = NSHostingView(rootView: Transporte().environmentObject(e).frame(width: larg).background(Color(nsColor: .windowBackgroundColor)))
         h.frame = NSRect(x: 0, y: 0, width: larg, height: 60)
         let j = NSWindow(contentRect: h.frame, styleMask: [.titled], backing: .buffered, defer: false); j.isReleasedWhenClosed = false; j.contentView = h; j.orderFront(nil)

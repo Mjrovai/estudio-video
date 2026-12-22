@@ -610,7 +610,15 @@ final class Estado: ObservableObject {
     }
 
     func abrir(_ escolhido: URL) {
-        let u = PastaProjeto.arquivo(escolhido)
+        var u = PastaProjeto.arquivo(escolhido)
+        // projeto antigo que já ganhou a sua pasta: oferece a pasta, para não trabalhar em dois lugares
+        if ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"] == nil, let nova = PastaProjeto.versaoEmPasta(de: u, dentro: Estado.pastaDosProjetos()) {
+            let a = NSAlert()
+            a.messageText = "Este projeto já tem uma pasta própria."
+            a.informativeText = "Você pediu o antigo, em \(Estado.curto(u.deletingLastPathComponent())). O atual está em \(Estado.curto(nova.deletingLastPathComponent())), com as mídias e as legendas."
+            a.addButton(withTitle: "Abrir o da pasta"); a.addButton(withTitle: "Abrir o antigo")
+            if a.runModal() == .alertFirstButtonReturn { u = nova }
+        }
         guard FileManager.default.fileExists(atPath: u.path) else { mensagem = "\(escolhido.lastPathComponent) não é a pasta de um projeto do Estúdio."; return }
         do {
             projeto = try Projeto.abrir(u)

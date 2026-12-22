@@ -69,6 +69,8 @@ final class Contador: @unchecked Sendable { var v = -1 }
                       let img = DesenhoTitulo.imagem(p.titulos[n], largura: p.formato.largura, altura: p.formato.altura),
                       let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: args[3]) as CFURL, "public.png" as CFString, 1, nil) else { uso() }
                 CGImageDestinationAddImage(d, img, nil); CGImageDestinationFinalize(d)
+            case "pasta-de":
+                print(PastaProjeto.versaoEmPasta(de: url, dentro: URL(fileURLWithPath: args.count > 2 ? args[2] : "."))?.path ?? "nenhuma")
             case "junta":
                 // cria a pasta do projeto, com mídias e legendas: junta projeto.json pasta-nova [legenda.pt.srt …]
                 guard args.count >= 3 else { uso() }

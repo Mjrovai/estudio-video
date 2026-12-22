@@ -16,6 +16,13 @@ public enum PastaProjeto {
     /// O projeto.json de uma pasta escolhida, ou o próprio arquivo.
     public static func arquivo(_ u: URL) -> URL { existePasta(u) ? u.appendingPathComponent("projeto.json") : u }
 
+    /// Para um projeto antigo (.json solto): a pasta nova do mesmo projeto, se já existir em `dentro`.
+    public static func versaoEmPasta(de u: URL, dentro: URL) -> URL? {
+        guard !eh(u), let p = try? Projeto.abrir(u), p.nome != "Sem título" else { return nil }
+        let itens = (try? FileManager.default.contentsOfDirectory(at: dentro, includingPropertiesForKeys: nil)) ?? []
+        return itens.map { $0.appendingPathComponent("projeto.json") }.first { eh($0) && (try? Projeto.abrir($0))?.nome == p.nome }
+    }
+
     static func existePasta(_ u: URL) -> Bool {
         var d: ObjCBool = false
         return FileManager.default.fileExists(atPath: u.path, isDirectory: &d) && d.boolValue
