@@ -39,6 +39,18 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
             }
         }
+        if amb["ESTUDIO_DIGITA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarDigitacao(estado, w) } }
+        // ESTUDIO_INICIO=arquivo.png: grava a tela de início
+        if let d = amb["ESTUDIO_INICIO"] {
+            let h = NSHostingView(rootView: TelaInicio().environmentObject(estado).background(Color(nsColor: .windowBackgroundColor)))
+            h.frame = NSRect(origin: .zero, size: h.fittingSize)
+            let wf = NSWindow(contentRect: h.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            wf.isReleasedWhenClosed = false; wf.contentView = h; wf.orderFront(nil)
+            Task { @MainActor in try? await Task.sleep(for: .seconds(2)); 
+                if let rep = h.bitmapImageRepForCachingDisplay(in: h.bounds) { h.cacheDisplay(in: h.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: d)) }
+                wf.close()
+            }
+        }
         if amb["ESTUDIO_ROTEIRO"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { estado.abrirRoteiro() } }
         if let f = amb["ESTUDIO_SLIDES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarSlides(estado, URL(fileURLWithPath: f)) } }
         if amb["ESTUDIO_NARRA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarNarracao(estado, w) } }
@@ -120,7 +132,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
     func application(_ app: NSApplication, open urls: [URL]) {
         guard let u = urls.first(where: { $0.pathExtension.lowercased() == "json" }) else { return }
         MainActor.assumeIsolated {
-            if let e = estado { if e.url?.standardizedFileURL != u.standardizedFileURL, e.confirmarDescarte() { e.abrir(u) } }
+            if let e = estado { e.telaInicio = false; if e.url?.standardizedFileURL != u.standardizedFileURL, e.confirmarDescarte() { e.abrir(u) } }
             else { pendente = u }
         }
         Delegado.trazerParaFrente()
@@ -182,12 +194,17 @@ struct EstudioApp: App {
                     if let u = delegado.pendente { delegado.pendente = nil; estado.abrir(u) }
                     else if let a = CommandLine.arguments.dropFirst().first(where: { $0.hasSuffix(".json") }) {
                         estado.abrir(URL(fileURLWithPath: a))
-                    } else { estado.remontar() }
+                    } else {
+                        estado.remontar()
+                        // um projeto pedido pelo Finder ou pelo comando open pode chegar logo depois
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if estado.url == nil && !estado.modificado { estado.telaInicio = true } }
+                    }
                 }
         }
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Novo projeto") { estado.novo() }.keyboardShortcut("n")
+                Button("Novo projeto…") { estado.novoComPasta() }.keyboardShortcut("n")
+                Button("Novo a partir de um PowerPoint…") { estado.importarApresentacao() }.keyboardShortcut("n", modifiers: [.command, .shift])
                 Button("Abrir…") { estado.abrir() }.keyboardShortcut("o")
                 Menu("Abrir recente") {
                     ForEach(Estado.recentes, id: \.path) { u in

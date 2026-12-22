@@ -110,7 +110,6 @@ struct PainelNarracao: View {
     let k: Int
     var sozinha = false
     @AppStorage("pronuncia") private var pronuncia = Estado.pronunciaPadrao
-    @FocusState private var foco: Bool
 
     var body: some View {
         if e.projeto.narracoes.indices.contains(k) { corpo(e.projeto.narracoes[k]) }
@@ -121,10 +120,12 @@ struct PainelNarracao: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Narração").font(sozinha ? .headline : .subheadline.bold())
             Text(n.clipe == nil ? "Começa em \(relogio(e.projeto.comeco(n)))" : "Acompanha esta imagem ou vídeo.").font(.caption).foregroundStyle(.secondary)
-            TextEditor(text: Binding(get: { n.texto }, set: { v in if v != n.texto { e.editarNarracao(n.id, texto: true) { $0.texto = v } } }))
-                .font(.body).frame(minHeight: 90, maxHeight: 180).focused($foco)
-                .overlay(RoundedRectangle(cornerRadius: 5).stroke(foco ? Color.accentColor : .gray.opacity(0.35)))
-                .overlay(alignment: .topLeading) { if n.texto.isEmpty { Text("Escreva aqui o que a voz deve dizer.").foregroundStyle(.tertiary).padding(.leading, 6).allowsHitTesting(false) } }
+            CampoTexto(ler: { e.projeto.narracoes.first { $0.id == n.id }?.texto ?? "" }, gravar: { v in e.editarNarracao(n.id, texto: true) { $0.texto = v } },
+                       pedirFoco: e.focarNarracao, focoAoAbrir: n.texto.isEmpty && e.narracaoRecente, chave: "painel")
+                .id(n.id).frame(height: 130)
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(.gray.opacity(0.35)))
+                .overlay(alignment: .topLeading) { if n.texto.isEmpty { Text("Escreva aqui o que a voz deve dizer.").foregroundStyle(.tertiary).padding(.leading, 6).padding(.top, 4).allowsHitTesting(false) } }
+            MenuExpressao(chave: "painel")
             if !n.vazia { Text("cerca de \(max(1, Int(n.estimativa.rounded()))) s de fala. Uma linha nova faz uma pausa maior.").font(.caption).foregroundStyle(.secondary) }
             Picker("Voz", selection: Binding(get: { n.voz }, set: { v in e.editarNarracao(n.id) { $0.voz = v; if let i = Voz.com(v)?.idiomas, !i.contains($0.lingua) { $0.lingua = i.first ?? "pt" } } })) {
                 ForEach(Voz.todas) { Text($0.nome).tag($0.id) }
@@ -156,8 +157,6 @@ struct PainelNarracao: View {
                 }.font(.callout)
             }
         }
-        .onChange(of: e.focarNarracao) { foco = true }
-        .onAppear { if n.texto.isEmpty && e.narracaoRecente { foco = true } }
     }
 }
 
@@ -185,7 +184,7 @@ struct SecaoNarracoes: View {
                     HStack(spacing: 6) {
                         Image(systemName: n.vazia ? "text.bubble" : n.falta ? "circle" : "checkmark.circle.fill").foregroundStyle(n.falta || n.vazia ? Color.secondary : .green)
                         Text(relogio(e.projeto.comeco(n))).monospacedDigit().foregroundStyle(.secondary)
-                        Text(n.vazia ? "(sem texto)" : n.texto).lineLimit(1)
+                        Text(n.vazia ? "(sem texto)" : n.falado).lineLimit(1)
                         Spacer(minLength: 0)
                     }.font(.caption).contentShape(Rectangle())
                 }.buttonStyle(.plain)

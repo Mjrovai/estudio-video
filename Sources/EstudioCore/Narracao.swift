@@ -25,12 +25,45 @@ public struct Narracao: Codable, Equatable, Identifiable, Sendable {
     var lugarClipe: Double?, lugarSom: Double?, lugarLegenda: Double?
 
     public init(clipe: String? = nil, inicio: Double = 0) { self.clipe = clipe; self.inicio = inicio }
+    /// O texto sem as marcas entre colchetes: o que vai para a legenda.
+    public var falado: String { Expressao.semMarcas(texto) }
     public var assinatura: String { "\(voz)|\(lingua)|\(texto.trimmingCharacters(in: .whitespacesAndNewlines))" }
-    public var vazia: Bool { !texto.contains { $0.isLetter || $0.isNumber } }
+    public var vazia: Bool { !falado.contains { $0.isLetter || $0.isNumber } }
     /// Tem texto e ainda não há voz, ou o texto mudou depois.
     public var falta: Bool { !vazia && (som == nil || gerado != assinatura) }
     /// Duração aproximada da fala (cerca de 15 letras por segundo).
-    public var estimativa: Double { Double(texto.trimmingCharacters(in: .whitespacesAndNewlines).count) / 15 }
+    public var estimativa: Double { Double(falado.trimmingCharacters(in: .whitespacesAndNewlines).count) / 15 + Expressao.segundos(texto) }
+}
+
+/// Marcas que se escrevem no texto para a voz fazer uma pausa ou um som. A legenda não as mostra.
+public struct Expressao: Sendable {
+    public let marca: String, nome: String
+    public static let pausas = [Expressao(marca: "[pausa]", nome: "Pausa de 1 s"), Expressao(marca: "[pausa 2]", nome: "Pausa de 2 s"), Expressao(marca: "[pausa 0,5]", nome: "Pausa curta")]
+    public static let sons = [Expressao(marca: "[risada]", nome: "Risada"), Expressao(marca: "[surpresa]", nome: "Surpresa (oh!)"), Expressao(marca: "[susto]", nome: "Susto (ah!)"),
+                              Expressao(marca: "[uau]", nome: "Admiração (uá!)"), Expressao(marca: "[suspiro]", nome: "Suspiro"),
+                              Expressao(marca: "[dúvida]", nome: "Dúvida (ah?)"), Expressao(marca: "[desagrado]", nome: "Desagrado (hm)")]
+    static let regra = #"\[[^\]\n]{1,80}\]"#
+    /// As que o narrador entende (também os nomes em inglês e espanhol).
+    static let conhecida = #"(?i)^\[\s*((pausa|pause)\s*[\d.,]*\s*s?|risada|riso|risa|laughter|laugh|suspiro|sigh|surpresa|sorpresa|surprise|susto|startled|uau|guau|wow|d[uú]vida|duda|doubt|desagrado|displeased)\s*\]$"#
+
+    static func marcas(_ s: String) -> [Range<String.Index>] {
+        var r: [Range<String.Index>] = [], i = s.startIndex
+        while let x = s.range(of: regra, options: .regularExpression, range: i..<s.endIndex) { r.append(x); i = x.upperBound }
+        return r
+    }
+    public static func semMarcas(_ s: String) -> String { tirar(s) { _ in true } }
+    /// Tira só o que o narrador não entende, como "[clique]".
+    static func semDesconhecidas(_ s: String) -> String { tirar(s) { $0.range(of: conhecida, options: .regularExpression) == nil } }
+    private static func tirar(_ s: String, _ f: (String) -> Bool) -> String {
+        var r = s; for x in marcas(s).reversed() where f(String(s[x])) { r.removeSubrange(x) }
+        return r.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
+    }
+    static func segundos(_ s: String) -> Double {
+        marcas(s).map { String(s[$0]) }.filter { $0.range(of: conhecida, options: .regularExpression) != nil }.reduce(0) { a, m in
+            guard m.lowercased().contains("pau") else { return a + 1 }
+            return a + min(10, Double(m.filter { $0.isNumber || $0 == "," || $0 == "." }.replacingOccurrences(of: ",", with: ".")) ?? 1)
+        }
+    }
 }
 
 /// Uma voz do OmniVoice: amostra (.wav e .txt com o mesmo nome) e ajustes aprovados.
@@ -196,7 +229,7 @@ extension Projeto {
         }
         var i = t0 ?? trilhas.firstIndex { $0.tipo == .audio && $0.nome.lowercased().folding(options: .diacriticInsensitive, locale: nil).contains("narra") }
         if i == nil { trilhas.append(Trilha(nome: "Narração", tipo: .audio)); i = trilhas.count - 1 }
-        var s = Clipe(arquivo: arquivo, inicio: t, duracao: f.duracao, volumeDB: velho?.volumeDB ?? 0, nome: String(n.texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40)))
+        var s = Clipe(arquivo: arquivo, inicio: t, duracao: f.duracao, volumeDB: velho?.volumeDB ?? 0, nome: String(n.falado.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40)))
         if let v = velho { s.id = v.id }
         if trilhas[i!].clipes.contains(where: { $0.inicio < s.fim - 0.02 && $0.fim > s.inicio + 0.02 }) { avisos.append("A fala ficou por cima de outra na trilha \(trilhas[i!].nome).") }
         if trilhas[i!].muda { avisos.append("A trilha \(trilhas[i!].nome) está muda.") }

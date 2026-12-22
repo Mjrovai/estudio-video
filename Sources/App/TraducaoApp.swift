@@ -156,7 +156,7 @@ struct Revisao: View {
                 }
             }
             Divider()
-            Text("Clique no tempo para ver a legenda no vídeo. ⌥Enter quebra a linha. As mudanças entram no projeto na hora; salve com ⌘S.")
+            Text("Clique no tempo para ver a legenda no vídeo. Enter quebra a linha. As mudanças entram no projeto na hora; salve com ⌘S.")
                 .font(.caption).foregroundStyle(.secondary).padding(8)
         }
         .frame(minWidth: 640, minHeight: 360)
@@ -176,8 +176,8 @@ struct LinhaRevisao: View {
             Text(original).font(.system(size: 13)).foregroundStyle(.secondary).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
-                TextField("", text: Binding(get: { l.texto }, set: { e.mudarTexto(l.id, lingua: lingua, $0) }), axis: .vertical)
-                    .textFieldStyle(.plain).font(.system(size: 13)).padding(5)
+                CampoTexto(ler: { e.projeto.legendas.first { $0.lingua == lingua }?.itens.first { $0.id == l.id }?.texto ?? "" }, gravar: { e.mudarTexto(l.id, lingua: lingua, $0) })
+                    .frame(height: 44)
                     .background(Color(nsColor: .textBackgroundColor)).clipShape(RoundedRectangle(cornerRadius: 4))
                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.35)))
                 if let a = Traducao.aviso(l) { Label(a, systemImage: "exclamationmark.triangle").font(.caption2).foregroundStyle(.orange) }

@@ -44,22 +44,59 @@ def norm(t, lg):
     return numeros(re.findall(r"[a-z0-9]+", limpa(t)), lg)
 
 
+# Marcas no texto: sons que o OmniVoice sabe fazer, com nomes nas três línguas. Não aparecem na legenda.
+SONS = ["laughter", "sigh", "surprise-oh", "surprise-ah", "surprise-wa", "question-ah", "dissatisfaction-hnn"]
+NOMES = {"risada": 0, "riso": 0, "risa": 0, "laughter": 0, "laugh": 0, "suspiro": 1, "sigh": 1, "surpresa": 2, "sorpresa": 2, "surprise": 2,
+         "susto": 3, "startled": 3, "uau": 4, "guau": 4, "wow": 4, "duvida": 5, "duda": 5, "doubt": 5, "desagrado": 6, "displeased": 6}
+MARCA = re.compile(r"\[([^\]\n]{1,80})\]")
+SOM = re.compile("[\ue000-\ue00f]")
+EXCLAMA = {"ah", "oh", "ua", "uau", "wa", "wow", "hum", "hmm", "hm", "ha", "haha", "hahaha", "eh", "ai"}
+
+
 def frases_de(t):
-    """[(frase, pausa depois)]: uma tomada por frase; linha nova é pausa maior."""
-    r = []
-    for linha in [x.strip() for x in t.split("\n") if x.strip()]:
-        fs = [f.strip() for f in re.split(r"(?<=[.?!…])\s+(?=[^a-z])", linha) if re.search(r"\w", f)]
-        for f in fs:
-            while len(f) > 260:      # comprida demais para uma tomada boa: divide numa vírgula perto do meio
-                c = [m.end() for m in re.finditer(r"[,;:]\s", f)]
-                if not c:
-                    break
-                k = min(c, key=lambda p: abs(p - min(len(f) / 2, 200)))
-                r.append((f[:k].strip(), 0.12)); f = f[k:].strip()
-            r.append((f, 0.5 if f.endswith("?") else 0.32))
-        if r:
-            r[-1] = (r[-1][0], 0.7)
+    """[(escrita, falada, pausa antes, pausa depois)]: uma tomada por frase; linha nova é pausa maior; [pausa 2] é silêncio de 2 s."""
+    def marca(m):
+        n = limpa(m[1]).strip()
+        p = re.fullmatch(r"(?:pausa|pause)\s*(\d+(?:[.,]\d+)?)?\s*s?", n)
+        if p:
+            return "\ue0ff%s\ue0ff" % min(10.0, float((p[1] or "1").replace(",", ".")))
+        return chr(0xe000 + NOMES[n]) if n in NOMES else ""      # outra coisa entre colchetes não é lida
+    partes = re.split("\ue0ff([\\d.]+)\ue0ff", MARCA.sub(marca, t)); r = []; antes = 0.0
+    for q, trecho in enumerate(partes):
+        if q % 2:
+            if r: r[-1][3] = float(trecho) if q < 2 or partes[q - 1].strip() else r[-1][3] + float(trecho)
+            else: antes += float(trecho)
+            continue
+        for linha in [x.strip() for x in trecho.split("\n") if x.strip()]:
+            novas = 0
+            for f in [f.strip() for f in re.split(r"(?<=[.?!…])\s+(?=[^a-z])", linha)]:
+                if not re.search(r"\w", f):          # só um som: vai com a frase anterior (ou com a próxima)
+                    if SOM.search(f) and r: r[-1][1] += " " + f
+                    elif SOM.search(f): r.append(["", f, 0.0, 0.0])
+                    continue
+                if r and not r[-1][0]:
+                    f = r.pop()[1] + " " + f
+                while len(f) > 260:      # comprida demais para uma tomada boa: divide numa vírgula perto do meio
+                    c = [m.end() for m in re.finditer(r"[,;:]\s", f)]
+                    if not c:
+                        break
+                    k = min(c, key=lambda p: abs(p - min(len(f) / 2, 200)))
+                    r.append([f[:k].strip(), f[:k].strip(), 0.0, 0.12]); f = f[k:].strip()
+                r.append([f, f, 0.0, 0.5 if f.endswith("?") else 0.32]); novas += 1
+            if novas:
+                r[-1][3] = 0.7
+    r = [x for x in r if x[0]]
+    if r:
+        r[0][2] = antes
+        if not re.search("\ue0ff\\s*$", MARCA.sub(marca, t)):
+            r[-1][3] = 0.0                         # silêncio no fim só se foi pedido
+    for x in r:
+        x[0] = re.sub(r"\s+([,.;:?!…])", r"\1", " ".join(SOM.sub(" ", x[0]).split()))
     return r
+
+
+def com_sons(f):
+    return SOM.sub(lambda m: "[%s]" % SONS[ord(m[0]) - 0xe000], f)
 
 
 def trocar(t, trocas):
@@ -96,10 +133,12 @@ def parecido(refs, ws, lg):
     return r
 
 
-def nota(sim, ws, dur, fala):
+def nota(sim, ws, dur, fala, sons=0):
     """Como no simulator-video: fidelidade menos pausas longas, palavras esticadas e ritmo estranho."""
     buraco = max([b[1] - a[2] for a, b in zip(ws, ws[1:])] or [0])
     longa = max([(e - s) / max(3, len(w.strip(".,;:!?"))) for w, s, e in ws] or [1])
+    if sons:      # o som abre um buraco entre as palavras: não é defeito; falta de som, sim
+        return sim * 15 - max(0, 0.45 * sons - (dur - len(fala) / 15)) * 6
     return sim * 15 - max(0, buraco - 0.55) * 6 - max(0, longa - 0.16) * 25 - abs(len(fala) / max(dur, .1) - 15) * 0.15
 
 
@@ -148,13 +187,13 @@ class Motor:
         with tempfile.TemporaryDirectory(prefix="estudio-voz-") as tmp:
             tmp = Path(tmp); (tmp / "cru").mkdir(); feitas = {}; planos = []
             for i, it in enumerate(ped["itens"]):
-                fs = [(f, trocar(f, ped.get("trocas", {})), p) for f, p in frases_de(it["texto"])]
+                fs = [(e, com_sons(trocar(f, ped.get("trocas", {}))), a, p) for e, f, a, p in frases_de(it["texto"])]
                 if not fs:
                     raise ValueError("um dos textos está vazio")
                 planos.append(fs)
             total = sum(len(f) for f in planos) * nt; n = 0
             for i, fs in enumerate(planos):
-                for k, (_, fala, _) in enumerate(fs):
+                for k, (_, fala, _, _) in enumerate(fs):
                     for t in range(nt):
                         torch.manual_seed(1000 * k + t + 1 + ped.get("semente", 0))
                         kw = {"instruct": v["instruct"]} if v.get("instruct") else {}
@@ -170,17 +209,22 @@ class Motor:
             ouviu = json.loads(r.stdout.split("@@")[1]); res = []; crus = []
             for i, (it, fs) in enumerate(zip(ped["itens"], planos)):
                 partes, pal, t0, duvidas = [], [], 0.0, []
-                for k, (escrita, fala, pausa) in enumerate(fs):
-                    ops = []
+                for k, (escrita, fala, antes, pausa) in enumerate(fs):
+                    ops = []; sons = fala.count("[")
+                    if antes:
+                        partes.append(np.zeros(int(antes * SR), dtype=np.float32)); t0 += int(antes * SR) / SR
                     for t in range(nt):
-                        f, x = feitas[i, k, t]; ws = ouviu[str(f)]; sim = parecido([escrita, fala], ws, lg)
-                        ops.append((nota(sim, ws, len(x) / SR, fala) - max(0, piso(x) + 38) * 0.15, sim, ws, x))   # evita tomada com chiado
+                        f, x = feitas[i, k, t]; ws = ouviu[str(f)]
+                        if sons:      # "Ah", "Oh" são o som pedido, não palavras a mais
+                            ws = [w for w in ws if limpa(w[0]).strip(" ,.!?…") not in EXCLAMA or limpa(w[0]).strip(" ,.!?…") in limpa(escrita).split()]
+                        sim = parecido([escrita, MARCA.sub(" ", fala)], ws, lg)
+                        ops.append((nota(sim, ws, len(x) / SR, MARCA.sub("", fala), sons) - max(0, piso(x) + 38) * 0.15, sim, ws, x))   # evita tomada com chiado
                     _, sim, ws, x = max(ops, key=lambda o: o[0]); d = len(x) / SR
                     if sim < 0.8:
                         duvidas.append({"texto": escrita, "ouvi": " ".join(w[0] for w in ws)})
                     pal += [[p, a + t0, b + t0] for p, a, b in tempos(escrita, ws, d, lg)]
                     partes.append(x); t0 += d
-                    if k < len(fs) - 1:
+                    if pausa:
                         partes.append(np.zeros(int(pausa * SR), dtype=np.float32)); t0 += int(pausa * SR) / SR
                 crus.append(partes)
                 res.append({"id": it["id"], "arquivo": str(saida / f"{it['id']}.wav"), "duracao": t0, "palavras": pal, "duvidas": duvidas})

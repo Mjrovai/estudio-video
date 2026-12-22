@@ -301,7 +301,9 @@ struct PainelTitulo: View {
         })
     }
     func campo(_ k: WritableKeyPath<Titulo, String>, _ alt: CGFloat) -> some View {
-        TextEditor(text: liga(k, juntar: true)).font(.system(size: 13)).frame(height: alt)
+        let id = e.projeto.titulos[i].id
+        return CampoTexto(ler: { e.projeto.titulos.first { $0.id == id }?[keyPath: k] ?? "" }, gravar: { v in e.mudarTitulo(id, juntar: true) { $0[keyPath: k] = v } })
+            .id(id).frame(height: alt)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
     }
 

@@ -72,9 +72,9 @@ public enum Apresentacao {
         return (r, lingua(r.map(\.notas).joined(separator: "\n")), doPDF)
     }
 
-    /// Notas para falar: sem linhas que são só um link nem indicações entre colchetes ("[clique]").
+    /// Notas para falar: sem linhas que são só um link nem indicações entre colchetes ("[clique]"), menos as marcas da voz ("[pausa]").
     static func limpar(_ s: String) -> String {
-        s.replacingOccurrences(of: #"\[[^\]\n]{1,80}\]"#, with: "", options: .regularExpression)
+        Expressao.semDesconhecidas(s)
             .components(separatedBy: "\n").map { $0.replacingOccurrences(of: "  ", with: " ").trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && $0.range(of: #"^(https?://|www\.)\S+$"#, options: .regularExpression) == nil }.joined(separator: "\n")
     }

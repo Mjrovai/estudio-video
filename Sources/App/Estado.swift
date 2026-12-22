@@ -36,6 +36,7 @@ final class Estado: ObservableObject {
     @Published var revisao = ("", "")          // línguas da janela de revisão: original e tradução
     var janelaRevisao: NSWindow?
     var janelaRoteiro: NSWindow?
+    @Published var telaInicio = false
     @Published var semNarrar = Set<String>()   // narrações desmarcadas no Roteiro
     private var soltoAceito: URL?              // projeto sem pasta que a pessoa quis salvar assim mesmo
     var edicaoTexto: String?                   // legenda cujo texto está sendo digitado (um desfazer só)
@@ -600,10 +601,11 @@ final class Estado: ObservableObject {
         trilhaAtiva = t.id; selecao = id
     }
 
-    func novo() {
-        guard confirmarDescarte() else { return }
+    @discardableResult func novo() -> Bool {
+        guard confirmarDescarte() else { return false }
         self.projeto = Estado().projeto
-        url = nil; selecao = nil; narracaoSel = nil; legendaSel = nil; tituloSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false; irPara(0); remontar()
+        url = nil; selecao = nil; narracaoSel = nil; legendaSel = nil; tituloSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false; semNarrar = []; irPara(0); remontar()
+        return true
     }
 
     func abrir() {

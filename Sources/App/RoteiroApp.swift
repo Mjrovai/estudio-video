@@ -21,11 +21,15 @@ extension Estado {
             a.addButton(withTitle: "Projeto novo"); a.addButton(withTitle: "No fim deste"); a.addButton(withTitle: "Cancelar")
             switch a.runModal() {
             case .alertFirstButtonReturn:
-                novo()
-                guard projeto.trilhas.allSatisfy({ $0.clipes.isEmpty }) else { return }   // cancelou ao ser perguntado se salva
+                guard novo() else { return }   // cancelou ao ser perguntado se salva
             case .alertSecondButtonReturn: break
             default: return
             }
+        }
+        // a pasta primeiro: as imagens e as vozes já nascem dentro dela
+        if url == nil {
+            if projeto.nome == "Sem título" { projeto.nome = u.deletingPathExtension().lastPathComponent }
+            salvar(como: true)
         }
         lerApresentacao(u)
     }
@@ -154,10 +158,11 @@ struct LinhaRoteiro: View {
                 Text(c.nome ?? "\(numero). \(c.rotulo)").font(.caption).lineLimit(1).frame(width: 224, alignment: .leading)
             }
             VStack(alignment: .leading, spacing: 5) {
-                TextEditor(text: Binding(get: { n?.texto ?? "" }, set: { e.escreverNarracao(clipe: c.id, $0) }))
-                    .font(.body).frame(minHeight: 100, maxHeight: 170)
+                CampoTexto(ler: { e.projeto.narracoes.first { $0.clipe == c.id }?.texto ?? "" }, gravar: { e.escreverNarracao(clipe: c.id, $0) }, chave: c.id)
+                    .frame(height: 120)
                     .overlay(RoundedRectangle(cornerRadius: 5).stroke(.gray.opacity(0.35)))
                 HStack(spacing: 10) {
+                    MenuExpressao(chave: c.id)
                     if let n, !n.vazia {
                         if n.falta {
                             Toggle("Narrar", isOn: Binding(get: { !fora.contains(n.id) }, set: { if $0 { fora.remove(n.id) } else { fora.insert(n.id) } })).toggleStyle(.checkbox)

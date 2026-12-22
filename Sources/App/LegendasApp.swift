@@ -326,8 +326,8 @@ struct PainelLegenda: View {
     var body: some View {
         let x = e.projeto.legendas[l].itens[i]
         Text("Legenda · \(e.projeto.legendas[l].lingua)").font(.headline)
-        TextEditor(text: Binding(get: { x.texto }, set: { v in e.mudarLegenda(x.id, juntar: true) { $0.texto = v } }))
-            .font(.system(size: 13))
+        CampoTexto(ler: { e.projeto.legendas.lazy.flatMap(\.itens).first { $0.id == x.id }?.texto ?? "" }, gravar: { v in e.mudarLegenda(x.id, juntar: true) { $0.texto = v } })
+            .id(x.id)
             .frame(height: 70)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
         Text("Até duas linhas. Enter quebra a linha.").font(.caption).foregroundStyle(.secondary)
