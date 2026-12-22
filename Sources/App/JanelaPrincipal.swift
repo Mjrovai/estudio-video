@@ -64,8 +64,8 @@ func relogio(_ t: Double, fps: Int = 30) -> String {
 
 struct Transporte: View {
     @EnvironmentObject var e: Estado
-    var body: some View {
-        VStack(spacing: 4) {
+
+    func botoes() -> some View {
         HStack(spacing: 9) {
             Button { e.irPara(0) } label: { Image(systemName: "backward.end.fill") }.help("Início")
             Button { e.tocarPausar() } label: { Image(systemName: e.tocando ? "pause.fill" : "play.fill").frame(width: 18) }.help("Tocar ou pausar (espaço)")
@@ -80,8 +80,17 @@ struct Transporte: View {
             Button { e.desfazerUltima() } label: { Image(systemName: "arrow.uturn.backward") }.help("Desfazer (⌘Z)").disabled(!e.podeDesfazer)
             Button { e.zoom = max(e.zoom / 1.5, 1) } label: { Image(systemName: "minus.magnifyingglass") }.help("Afastar (−)")
             Button { e.zoom = min(e.zoom * 1.5, 400) } label: { Image(systemName: "plus.magnifyingglass") }.help("Aproximar (+)")
-            Spacer(minLength: 0)
         }
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+        // com pouco espaço, os botões ficam só com o ícone (o nome aparece ao parar o mouse)
+        ViewThatFits(in: .horizontal) {
+            botoes().labelStyle(.titleAndIcon).fixedSize()
+            botoes().labelStyle(.iconOnly).fixedSize()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         // linha própria para o aviso: não espreme os botões nem corta o texto
         HStack(spacing: 8) {
             if let f = e.exportando {
