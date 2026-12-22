@@ -58,6 +58,10 @@ final class Contador: @unchecked Sendable { var v = -1 }
                     try ArquivoLegenda.vtt(ls.itens).write(to: base.appendingPathExtension(ls.lingua).appendingPathExtension("vtt"), atomically: true, encoding: .utf8)
                     print("\(ls.lingua): \(ls.itens.count) legendas")
                 }
+            case "grava-legendas":
+                // regrava os .srt da pasta do projeto a partir do projeto.json dela
+                guard PastaProjeto.eh(url) else { print("não é uma pasta de projeto"); exit(1) }
+                try PastaProjeto.gravar(p, em: pasta); print(p.legendas.map { "\($0.lingua) (\($0.itens.count))" }.joined(separator: ", "))
             case "junta":
                 // cria a pasta do projeto, com mídias e legendas: junta projeto.json pasta-nova [legenda.pt.srt …]
                 guard args.count >= 3 else { uso() }

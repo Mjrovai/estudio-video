@@ -26,6 +26,7 @@ final class Estado: ObservableObject {
     var tarefaTraducao: Task<Void, Never>?
     @Published var revisao = ("", "")          // línguas da janela de revisão: original e tradução
     var janelaRevisao: NSWindow?
+    private var soltoAceito: URL?              // projeto sem pasta que a pessoa quis salvar assim mesmo
     var edicaoTexto: String?                   // legenda cujo texto está sendo digitado (um desfazer só)
     @Published var trilhaAtiva: String?
     @Published var cabeca: Double = 0          // posição do cursor de reprodução, em segundos
@@ -621,6 +622,18 @@ final class Estado: ObservableObject {
         if let u = url, !como {
             // projeto antigo, com um .json solto: continua onde está, com as mídias onde estão
             if !PastaProjeto.eh(u) {
+                // pergunta uma vez por projeto: aqui as legendas e as mídias não ficam junto da montagem
+                if soltoAceito != u, ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"] == nil {
+                    let a = NSAlert()
+                    a.messageText = "Este projeto ainda não tem a sua própria pasta."
+                    a.informativeText = "Ele está em \(Estado.curto(u)). Salvando aí, as legendas e as mídias não vão para uma pasta. Quer criar uma pasta com tudo junto?"
+                    a.addButton(withTitle: "Criar pasta…"); a.addButton(withTitle: "Cancelar"); a.addButton(withTitle: "Salvar só aí")
+                    switch a.runModal() {
+                    case .alertFirstButtonReturn: return salvar(como: true)
+                    case .alertThirdButtonReturn: soltoAceito = u
+                    default: return false
+                    }
+                }
                 do { try projeto.gravar(u) } catch { mensagem = "Não consegui salvar: \(error.localizedDescription)"; return false }
                 modificado = false; lembrar(u)
                 mensagem = "Salvo: \(Estado.curto(u)). Para ter mídias e legendas juntas: Arquivo → Salvar como…"
