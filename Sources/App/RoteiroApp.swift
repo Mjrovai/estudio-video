@@ -1,0 +1,182 @@
+import AppKit
+import EstudioCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+extension Estado {
+    func importarApresentacao() {
+        let painel = NSOpenPanel()
+        painel.allowedContentTypes = ["pptx", "ppsx", "pptm"].compactMap { UTType(filenameExtension: $0) }
+        painel.message = "Cada slide vira uma imagem, e as notas viram o texto da narração"
+        guard painel.runModal() == .OK, let u = painel.url else { return }
+        importarApresentacao(u)
+    }
+
+    func importarApresentacao(_ u: URL) {
+        guard tarefaNarracao == nil else { mensagem = "Espere a narração terminar para importar."; return }
+        if !projeto.trilhas.allSatisfy({ $0.clipes.isEmpty }) {
+            let a = NSAlert()
+            a.messageText = "Onde pôr os slides de \(u.lastPathComponent)?"
+            a.informativeText = "Num projeto novo, ou depois do fim do que está aberto."
+            a.addButton(withTitle: "Projeto novo"); a.addButton(withTitle: "No fim deste"); a.addButton(withTitle: "Cancelar")
+            switch a.runModal() {
+            case .alertFirstButtonReturn:
+                novo()
+                guard projeto.trilhas.allSatisfy({ $0.clipes.isEmpty }) else { return }   // cancelou ao ser perguntado se salva
+            case .alertSecondButtonReturn: break
+            default: return
+            }
+        }
+        lerApresentacao(u)
+    }
+
+    func lerApresentacao(_ u: URL) {
+        guard tarefaNarracao == nil else { return }
+        let destino = pastaDasVozes, deQuem = url
+        narrando = (0, "abrindo a apresentação"); mensagem = nil
+        tarefaNarracao = Task {
+            defer { narrando = nil; tarefaNarracao = nil }
+            do {
+                let r = try await Apresentacao.ler(u, destino: destino) { f, etapa in Task { @MainActor in if self.narrando != nil { self.narrando = (f, etapa) } } }
+                guard url == deQuem else { return }
+                let nome = u.deletingPathExtension().lastPathComponent, voz = Voz.todas.first { $0.idiomas.contains(r.lingua) }?.id ?? "rovai"
+                mudar { p in
+                    if p.nome == "Sem título" { p.nome = nome }
+                    p.por(r.slides.map { ($0, caminho($0.imagem)) }, em: p.duracao, voz: voz, lingua: r.lingua)
+                }
+                let sem = r.slides.filter(\.notas.isEmpty).count
+                mensagem = "\(r.slides.count) slides\(sem > 0 ? ", \(sem) sem notas" : "")\(r.doPDF ? ", com as imagens do PDF ao lado" : ""). Revise o texto e gere a voz."
+                abrirRoteiro()
+            } catch { mensagem = Task.isCancelled ? "Importação cancelada." : error.localizedDescription }
+        }
+    }
+
+    func abrirRoteiro() {
+        if let w = janelaRoteiro { w.makeKeyAndOrderFront(nil); return }
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 700), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        w.title = "Roteiro"
+        w.identifier = NSUserInterfaceItemIdentifier("revisao-roteiro")
+        w.isReleasedWhenClosed = false
+        w.contentView = NSHostingView(rootView: Roteiro().environmentObject(self))
+        w.center(); w.makeKeyAndOrderFront(nil)
+        janelaRoteiro = w
+    }
+
+    /// Texto da narração de uma imagem, criando-a se ainda não existe.
+    func escreverNarracao(clipe id: String, _ texto: String) {
+        if let n = projeto.narracoes.first(where: { $0.clipe == id }) { if n.texto != texto { editarNarracao(n.id, texto: true) { $0.texto = texto } } }
+        else if !texto.isEmpty { var n = Narracao(clipe: id); n.texto = texto; criar(n); edicaoTexto = projeto.narracoes.last?.id }
+    }
+}
+
+/// Janela "Roteiro": todas as imagens e vídeos em ordem, com o texto de cada um. Aqui se confirma e se gera a voz.
+struct Roteiro: View {
+    @EnvironmentObject var e: Estado
+    @StateObject private var fora = Guarda<Set<String>>([])   // narrações desmarcadas
+    @AppStorage("tomadas") private var tomadas = 3
+
+    var linhas: [Clipe] {
+        e.projeto.trilhas.filter { $0.tipo == .video }.flatMap(\.clipes).filter { $0.pip == nil }.sorted { $0.inicio < $1.inicio }
+    }
+
+    var body: some View {
+        let porClipe = Dictionary(e.projeto.narracoes.compactMap { n in n.clipe.map { ($0, n) } }, uniquingKeysWith: { a, _ in a })
+        let fila = linhas.compactMap { porClipe[$0.id] }.filter { $0.falta && !fora.v.contains($0.id) }
+        let segundos = fila.reduce(0) { $0 + $1.estimativa }
+        let base = porClipe.values.first
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                if let b = base {
+                    Picker("Voz de todos", selection: Binding(get: { b.voz }, set: { v in todos { $0.voz = v; if let i = Voz.com(v)?.idiomas, !i.contains($0.lingua) { $0.lingua = i.first ?? "pt" } } })) {
+                        ForEach(Voz.todas) { Text($0.nome).tag($0.id) }
+                    }.fixedSize()
+                    Picker("Língua do texto", selection: Binding(get: { b.lingua }, set: { v in todos { $0.lingua = v } })) {
+                        ForEach(Voz.com(b.voz)?.idiomas ?? ["pt"], id: \.self) { Text(["pt": "Português", "en": "Inglês", "es": "Espanhol"][$0] ?? $0).tag($0) }
+                    }.fixedSize()
+                }
+                Picker("Qualidade", selection: $tomadas) { Text("Melhor (3 tomadas)").tag(3); Text("Rascunho (1 tomada)").tag(1) }.fixedSize()
+                    .help("Com 3 tomadas, o app grava cada frase três vezes e fica com a melhor")
+                Spacer()
+            }.padding(12)
+            Divider()
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    ForEach(Array(linhas.enumerated()), id: \.element.id) { i, c in
+                        LinhaRoteiro(numero: i + 1, c: c, n: porClipe[c.id], fora: $fora.v)
+                    }
+                }.padding(12)
+            }
+            Divider()
+            HStack(spacing: 12) {
+                if let (f, etapa) = e.narrando {
+                    ProgressView(value: f).frame(width: 180)
+                    Text("\(etapa) \(Int(f * 100))%").font(.caption)
+                    Button("Parar") { e.tarefaNarracao?.cancel() }.help("O que já ficou pronto continua no projeto")
+                } else if let m = e.mensagem { Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                Spacer()
+                if !fila.isEmpty { Text("\(fila.count) por gerar · \(Self.tempo(segundos)) de fala · leva uns \(Self.tempo(Self.espera(fila, tomadas)))").font(.caption).foregroundStyle(.secondary) }
+                Button { e.narrar(fila.map(\.id), tomadas: tomadas) } label: { Label(fila.isEmpty ? "Tudo gerado" : "Gerar áudio e legendas (\(fila.count))", systemImage: "waveform.badge.mic") }
+                    .buttonStyle(.borderedProminent).disabled(fila.isEmpty || e.narrando != nil)
+            }.padding(12)
+        }
+        .frame(minWidth: 760, minHeight: 420)
+    }
+
+    func todos(_ f: (inout Narracao) -> Void) { e.mudar { p in for k in p.narracoes.indices where p.narracoes[k].clipe != nil { f(&p.narracoes[k]) } } }
+
+    static func tempo(_ s: Double) -> String { s < 90 ? "\(max(1, Int(s.rounded()))) s" : "\(Int((s / 60).rounded())) min" }
+    /// Medido neste Mac: segundos de trabalho por segundo de fala e tomada, mais a conferência de cada texto.
+    static func espera(_ ns: [Narracao], _ tomadas: Int) -> Double {
+        8 + ns.reduce(0) { $0 + 4 + $1.estimativa * Double(tomadas) * ($1.voz == "rovai" && $1.lingua == "pt" ? 0.42 : 0.8) }
+    }
+}
+
+struct LinhaRoteiro: View {
+    @EnvironmentObject var e: Estado
+    let numero: Int, c: Clipe, n: Narracao?
+    @Binding var fora: Set<String>
+    @StateObject private var mini = Guarda<NSImage?>(nil)
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                ZStack {
+                    Color.black
+                    if let i = mini.v { Image(nsImage: i).resizable().aspectRatio(contentMode: .fit) }
+                    else if tipoMidia(c.arquivo) == .video { Image(systemName: "film").foregroundStyle(.white) }
+                }.frame(width: 224, height: 126).clipShape(RoundedRectangle(cornerRadius: 5))
+                    .onTapGesture { e.selecao = c.id; e.irPara(c.inicio) }.help("Mostrar na linha do tempo")
+                Text(c.nome ?? "\(numero). \(c.rotulo)").font(.caption).lineLimit(1).frame(width: 224, alignment: .leading)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                TextEditor(text: Binding(get: { n?.texto ?? "" }, set: { e.escreverNarracao(clipe: c.id, $0) }))
+                    .font(.body).frame(minHeight: 100, maxHeight: 170)
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(.gray.opacity(0.35)))
+                HStack(spacing: 10) {
+                    if let n, !n.vazia {
+                        if n.falta {
+                            Toggle("Narrar", isOn: Binding(get: { !fora.contains(n.id) }, set: { if $0 { fora.remove(n.id) } else { fora.insert(n.id) } })).toggleStyle(.checkbox)
+                            Text(n.som == nil ? "cerca de \(Roteiro.tempo(n.estimativa))" : "o texto mudou: falta gerar de novo").foregroundStyle(n.som == nil ? Color.secondary : .orange)
+                        } else {
+                            Label("Pronta", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            Button("Ouvir") { e.ouvirNarracao(n) }
+                            Button("Outra tomada") { e.narrar([n.id], outra: true) }.disabled(e.narrando != nil)
+                        }
+                        if let d = n.duvida, !n.falta { Label("Ouça com atenção", systemImage: "ear").foregroundStyle(.orange).help(d) }
+                    } else { Text("Sem texto: fica em silêncio por \(Roteiro.tempo(c.duracao)).").foregroundStyle(.secondary) }
+                    Spacer()
+                }.font(.caption)
+            }
+        }
+        .padding(10).background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.07)))
+        .task(id: c.arquivo) {
+            guard tipoMidia(c.arquivo) == .imagem else { return }
+            let u = Projeto.url(c.arquivo, pasta: e.pasta)
+            let i = await Task.detached { () -> CGImage? in
+                guard let s = CGImageSourceCreateWithURL(u as CFURL, nil) else { return nil }
+                return CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 480] as CFDictionary)
+            }.value
+            mini.v = i.map { NSImage(cgImage: $0, size: .zero) }
+        }
+    }
+}

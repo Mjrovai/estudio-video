@@ -48,49 +48,55 @@ extension Estado {
     }
 
     /// Lugar dos arquivos de voz: a pasta do projeto; antes do primeiro ⌘S, uma pasta do app (o ⌘S copia para o projeto).
-    private var pastaDasVozes: URL {
+    var pastaDasVozes: URL {
         if PastaProjeto.eh(url) { return pasta.appendingPathComponent("midias") }
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Estudio/narracoes")
     }
 
-    func narrar(_ ids: [String], outra: Bool = false) {
+    /// Gera uma narração por vez e põe cada uma no projeto assim que fica pronta: parar no meio não perde o que já foi feito.
+    func narrar(_ ids: [String], outra: Bool = false, tomadas: Int = 3) {
         guard tarefaNarracao == nil else { return }
         let ns = projeto.narracoes.filter { ids.contains($0.id) && !$0.vazia }.sorted { projeto.comeco($0) < projeto.comeco($1) }
         guard !ns.isEmpty else { mensagem = "Escreva o texto da narração primeiro."; return }
-        let destino = pastaDasVozes, deQuem = url
         let trocas = Narrador.trocas(UserDefaults.standard.string(forKey: "pronuncia") ?? Estado.pronunciaPadrao)
-        // um pedido por voz e língua: as falas da mesma voz saem com o mesmo volume e timbre
-        var grupos: [[Narracao]] = []
-        for n in ns { if let g = grupos.firstIndex(where: { $0[0].voz == n.voz && $0[0].lingua == n.lingua }) { grupos[g].append(n) } else { grupos.append([n]) } }
+        let total = ns.reduce(0) { $0 + $1.estimativa + 1 }
         narrando = (0, "abrindo a voz"); mensagem = nil
         tarefaNarracao = Task {
             defer { narrando = nil; tarefaNarracao = nil }
+            var feitas = 0, avisos: [String] = [], passou = 0.0, desfazerDepois = -1
             do {
-                try FileManager.default.createDirectory(at: destino, withIntermediateDirectories: true)
-                var feitas: [FalaPronta] = []
-                for (g, grupo) in grupos.enumerated() {
-                    feitas += try await Narrador.unico.gerar(grupo, pasta: destino, trocas: grupo[0].lingua == "pt" ? trocas : [:], semente: outra ? .random(in: 1...900_000) : 0) { f, etapa in
-                        Task { @MainActor in if self.narrando != nil { self.narrando = ((Double(g) + f) / Double(grupos.count), etapa) } }
+                for (k, n) in ns.enumerated() {
+                    let destino = pastaDasVozes, peso = (n.estimativa + 1) / total, antes = passou
+                    try FileManager.default.createDirectory(at: destino, withIntermediateDirectories: true)
+                    let r = try await Narrador.unico.gerar([n], pasta: destino, tomadas: tomadas, trocas: n.lingua == "pt" ? trocas : [:], semente: outra ? .random(in: 1...900_000) : 0) { f, etapa in
+                        Task { @MainActor in if self.narrando != nil { self.narrando = (antes + peso * f, ns.count > 1 ? "\(k + 1) de \(ns.count): \(etapa)" : etapa) } }
                     }
-                }
-                if Task.isCancelled { throw CancellationError() }
-                guard url == deQuem || projeto.narracoes.contains(where: { ids.contains($0.id) }) else { return }   // abriu outro projeto
-                var avisos: [String] = []
-                feitas.sort { a, b in (ns.firstIndex { $0.id == a.id } ?? 0) < (ns.firstIndex { $0.id == b.id } ?? 0) }
-                mudar { p in
-                    for f in feitas {
-                        guard let n = ns.first(where: { $0.id == f.id }) else { continue }
-                        let base = pasta.standardizedFileURL.path + "/", c = f.arquivo.standardizedFileURL.path
-                        avisos += p.por(f, assinatura: n.assinatura, arquivo: c.hasPrefix(base) ? String(c.dropFirst(base.count)) : c)
+                    if Task.isCancelled { throw CancellationError() }
+                    guard let f = r.first, projeto.narracoes.contains(where: { $0.id == n.id }) else {
+                        if !projeto.narracoes.contains(where: { x in ns.contains { $0.id == x.id } }) { return }   // abriu outro projeto
+                        continue                                                                                 // apagou esta enquanto gerava
                     }
+                    let arquivo = caminho(f.arquivo)
+                    // o lote é um desfazer só, a não ser que a pessoa edite algo no meio
+                    if desfazer.count != desfazerDepois { comecarArraste() }
+                    desfazerDepois = desfazer.count
+                    arrastar { avisos += $0.por(f, assinatura: n.assinatura, arquivo: arquivo) }
+                    terminarArraste()
+                    if f.duvida != nil { avisos.append("Ouça: uma frase pode ter saído diferente do texto.") }
+                    if linguaVista == nil, n.comLegenda { linguaVista = projeto.legendas.first { $0.lingua.hasPrefix(n.lingua) }?.lingua }
+                    feitas += 1; passou += peso
                 }
-                if linguaVista == nil, ns.contains(where: \.comLegenda) { linguaVista = projeto.legendas.first { $0.lingua.hasPrefix(ns[0].lingua) }?.lingua }
-                if feitas.contains(where: { $0.duvida != nil }) { avisos.append("Ouça: uma frase pode ter saído diferente do texto.") }
-                mensagem = (["\(feitas.count == 1 ? "Narração pronta" : "\(feitas.count) narrações prontas")."] + avisos).joined(separator: " ")
+                mensagem = resumo(feitas, avisos)
             } catch {
-                mensagem = Task.isCancelled || error is CancellationError ? "Narração cancelada." : error.localizedDescription
+                let parou = Task.isCancelled || error is CancellationError ? "Narração cancelada." : error.localizedDescription
+                mensagem = feitas > 0 ? "\(parou) \(resumo(feitas, avisos))" : parou
             }
         }
+    }
+
+    private func resumo(_ n: Int, _ avisos: [String]) -> String {
+        var unicos: [String] = []; for a in avisos where !unicos.contains(a) { unicos.append(a) }
+        return (["\(n == 1 ? "Narração pronta" : "\(n) narrações prontas")."] + unicos.prefix(3)).joined(separator: " ")
     }
 
     static let pronunciaPadrao = "IA = iá, MJRoBot = ême jota rôbóti"
@@ -186,6 +192,7 @@ struct SecaoNarracoes: View {
             }
             HStack {
                 Button { e.novaNarracao() } label: { Label("Nova no cursor", systemImage: "text.bubble") }
+                Button("Roteiro…") { e.abrirRoteiro() }.help("Ver todas as imagens com os seus textos, revisar e gerar")
                 if !faltam.isEmpty { Button("Gerar as que faltam (\(faltam.count))") { e.narrar(faltam.map(\.id)) }.disabled(e.narrando != nil) }
             }
             if ns.isEmpty { Text("Para narrar uma foto, clique nela e depois em Escrever narração.").font(.caption).foregroundStyle(.secondary) }

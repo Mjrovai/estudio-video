@@ -183,3 +183,7 @@ Um vídeo ou foto pode ficar pequeno por cima do resto: lugar, tamanho, forma (r
 ## Narração escrita (22/12/2026)
 
 Um texto preso a uma foto ou vídeo, ou solto a partir do cursor, vira voz (OmniVoice local) e legendas com os tempos das palavras. Três tomadas por frase; o Whisper escolhe. A foto espera a fala terminar e o resto anda junto. `Recursos/narrador/narrador.py` é um programa auxiliar que fica aberto dois minutos depois do último pedido. Vozes: Marcelo (pt, en, es) e as pastas de `~/.claude/skills/video-voices/voices`.
+
+## Apresentação com notas (22/12/2026)
+
+Arquivo → Importar apresentação (.pptx): cada slide visível vira uma imagem (LibreOffice com perfil próprio, ou o PDF de mesmo nome ao lado, se não for mais antigo) e as notas viram narrações por confirmar. A janela Roteiro mostra tudo em ordem para revisar e gerar; cada fala entra no projeto assim que fica pronta. Animações e vídeos dos slides não são importados.

@@ -39,6 +39,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
             }
         }
+        if let f = amb["ESTUDIO_SLIDES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarSlides(estado, URL(fileURLWithPath: f)) } }
         if amb["ESTUDIO_NARRA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarNarracao(estado, w) } }
         // ESTUDIO_PIP=1: vídeo pequeno num canto
         if amb["ESTUDIO_PIP"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarPip(estado, w) } }
@@ -103,6 +104,10 @@ final class Delegado: NSObject, NSApplicationDelegate {
             if let v = w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                 v.cacheDisplay(in: v.bounds, to: rep)
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: destino))
+            }
+            if let v = estado.janelaRoteiro?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: destino + ".roteiro.png"))
             }
             FileHandle.standardError.write("captura: \(destino); mensagem: \(estado.mensagem ?? "-"); duração \(estado.projeto.duracao)\n".data(using: .utf8)!)
             exit(0)
@@ -191,6 +196,7 @@ struct EstudioApp: App {
                 Button("Mostrar a pasta do projeto") { estado.mostrarPasta() }.disabled(estado.url == nil)
                 Divider()
                 Button("Importar mídia…") { estado.importar() }.keyboardShortcut("i")
+                Button("Importar apresentação (.pptx)…") { estado.importarApresentacao() }
                 Button("Importar legendas (.srt)…") { estado.importarLegendas() }
                 Button("Exportar legendas (SRT e VTT)…") { estado.exportarLegendas() }.disabled(estado.projeto.legendas.isEmpty)
             }
@@ -227,6 +233,7 @@ struct EstudioApp: App {
                 Divider()
                 Menu("Novo título") { MenuTitulos().environmentObject(estado) }
                 Button("Escrever narração…") { estado.novaNarracao() }
+                Button("Roteiro da narração…") { estado.abrirRoteiro() }
                 MenuEspaco(e: estado)
                 MenuMovimento(e: estado)
                 Button("Pequeno num canto (PIP)") { estado.porPip(true) }

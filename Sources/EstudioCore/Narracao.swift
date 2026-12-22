@@ -20,6 +20,8 @@ public struct Narracao: Codable, Equatable, Identifiable, Sendable {
     /// Frases em que o Whisper ouviu outra coisa.
     public var duvida: String?
     /// Lugares da última vez, para o som e as legendas acompanharem a imagem.
+    /// Quanto a foto já foi alongada por causa da fala.
+    var esticado: Double?
     var lugarClipe: Double?, lugarSom: Double?, lugarLegenda: Double?
 
     public init(clipe: String? = nil, inicio: Double = 0) { self.clipe = clipe; self.inicio = inicio }
@@ -184,9 +186,12 @@ extension Projeto {
         // a foto espera a fala terminar
         if let c = clipe(n.clipe), t < c.fim {
             let falta = t + f.duracao + Projeto.folgaDepois - c.fim
-            if falta > 0.01 {
-                if n.esticar && tipoMidia(c.arquivo) == .imagem { alongar(c.id, falta) }
-                else if falta > Projeto.folgaDepois + 0.05 { avisos.append("A fala passa \(String(format: "%.1f", falta - Projeto.folgaDepois).replacingOccurrences(of: ".", with: ",")) s do fim da imagem.") }
+            if n.esticar && tipoMidia(c.arquivo) == .imagem {
+                // alonga o que falta; se a fala nova é mais curta, devolve o que a anterior tinha alongado
+                let d = max(falta, -min(n.esticado ?? 0, max(0, c.duracao - 1)))
+                if abs(d) > 0.01 { alongar(c.id, d); n.esticado = (n.esticado ?? 0) + d }
+            } else if falta > 0.01 {
+                if falta > Projeto.folgaDepois + 0.05 { avisos.append("A fala passa \(String(format: "%.1f", falta - Projeto.folgaDepois).replacingOccurrences(of: ".", with: ",")) s do fim da imagem.") }
             }
         }
         var i = t0 ?? trilhas.firstIndex { $0.tipo == .audio && $0.nome.lowercased().folding(options: .diacriticInsensitive, locale: nil).contains("narra") }

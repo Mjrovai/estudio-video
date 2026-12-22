@@ -215,6 +215,7 @@ struct Faixa: View {
 
 /// Mídias soltas na linha do tempo (da biblioteca ou do Finder): uma depois da outra, a partir de t.
 @MainActor func soltarMidias(_ e: Estado, _ urls: [URL], em t: Double, trilha id: String?) {
+    if let a = urls.first(where: Apresentacao.eh) { e.importarApresentacao(a); return }
     Task {
         var t = max(0, t)
         for u in urls where u.pathExtension.lowercased() != "json" {

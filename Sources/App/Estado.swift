@@ -35,6 +35,7 @@ final class Estado: ObservableObject {
     var narracaoRecente = false                // acabou de ser criada: o cursor de texto vai para ela
     @Published var revisao = ("", "")          // línguas da janela de revisão: original e tradução
     var janelaRevisao: NSWindow?
+    var janelaRoteiro: NSWindow?
     private var soltoAceito: URL?              // projeto sem pasta que a pessoa quis salvar assim mesmo
     var edicaoTexto: String?                   // legenda cujo texto está sendo digitado (um desfazer só)
     @Published var trilhaAtiva: String?
@@ -84,7 +85,7 @@ final class Estado: ObservableObject {
         monitorTeclas = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
             guard let self else { return ev }
             // na revisão da tradução e nas janelas de pergunta, as teclas são delas
-            if let k = NSApp.keyWindow, k.identifier?.rawValue == "revisao" || k.sheetParent != nil { return ev }
+            if let k = NSApp.keyWindow, k.identifier?.rawValue.hasPrefix("revisao") == true || k.sheetParent != nil { return ev }
             if let r = NSApp.keyWindow?.firstResponder as? NSTextView, r.isEditable { return ev }
             let mods = ev.modifierFlags.intersection([.command, .option, .control])
             let tecla = ev.charactersIgnoringModifiers?.lowercased() ?? ""
@@ -493,6 +494,7 @@ final class Estado: ObservableObject {
 
     /// Põe as mídias na biblioteca (não na linha do tempo).
     func importar(_ urls: [URL]) async {
+        if let a = urls.first(where: Apresentacao.eh) { importarApresentacao(a); return }
         // legendas vão para o projeto, não para a biblioteca
         let legs = urls.filter { ["srt", "vtt"].contains($0.pathExtension.lowercased()) }
         for u in legs { importarLegenda(u) }
