@@ -39,6 +39,30 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
             }
         }
+        // ESTUDIO_TRADUZ=base: grava base-folha.png, traduz para o inglês e o espanhol, edita uma linha na revisão e grava base-revisao.png
+        if let b = amb["ESTUDIO_TRADUZ"] {
+            func foto(_ v: NSView, _ f: String) {
+                if let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) { v.cacheDisplay(in: v.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: f)) }
+            }
+            let h = NSHostingView(rootView: FolhaTraducao().environmentObject(estado).background(Color(nsColor: .windowBackgroundColor)))
+            h.frame = NSRect(x: 0, y: 0, width: 460, height: 380)
+            let wf = NSWindow(contentRect: h.frame, styleMask: [.titled], backing: .buffered, defer: false)
+            wf.isReleasedWhenClosed = false; wf.contentView = h; wf.orderFront(nil)
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2)); foto(h, b + "-folha.png"); wf.close()
+                guard let m = await Assistente.disponiveis().first, let de = estado.linguaAtual else { print("sem modelo"); return }
+                estado.traduzirLegendas(de: de, para: ["en", "es"], nomes: "MJRoBot", com: m)
+                await estado.tarefaTraducao?.value
+                guard let x = estado.projeto.legendas.first(where: { $0.lingua == "en" })?.itens.first else { print("FALHA traduzir: \(estado.mensagem ?? "-")"); return }
+                let n = estado.desfazer.count
+                for t in ["H", "Hi", "Hi!"] { estado.mudarTexto(x.id, lingua: "en", t) }
+                let mudou = estado.projeto.legendas.first { $0.lingua == "en" }?.itens.first?.texto == "Hi!" && estado.desfazer.count == n + 1
+                estado.desfazerUltima()
+                print(mudou && estado.projeto.legendas.first { $0.lingua == "en" }?.itens.first?.texto == x.texto ? "ok editar e desfazer" : "FALHA editar")
+                try? await Task.sleep(for: .seconds(1))
+                if let v = estado.janelaRevisao?.contentView { foto(v, b + "-revisao.png") }
+            }
+        }
         if amb["ESTUDIO_TESTE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarEdicao(estado, w) } }
         // ESTUDIO_EXPORTA=saida.mp4,en: escolhe a legenda no menu da janela de exportar e exporta em 720p
         if let x = amb["ESTUDIO_EXPORTA"]?.split(separator: ",").map(String.init), x.count == 2 {
@@ -175,6 +199,8 @@ struct EstudioApp: App {
                 Button("Tirar todos os marcadores") { estado.tirarTodosMarcadores() }.disabled(estado.projeto.marcadores.isEmpty)
                 Divider()
                 Button("Gerar legendas da fala…") { estado.folhaFala = true }.disabled(estado.transcrevendo != nil)
+                Button("Traduzir legendas…") { estado.folhaTraducao = true }.disabled(estado.projeto.legendas.isEmpty || estado.traduzindo != nil)
+                Button("Revisar tradução…") { estado.abrirRevisao() }.disabled(estado.projeto.legendas.count < 2)
                 Button("Nova legenda no cursor") { estado.novaLegenda() }
                 Divider()
                 Button("Nova trilha de vídeo") { estado.adicionarTrilha(.video) }

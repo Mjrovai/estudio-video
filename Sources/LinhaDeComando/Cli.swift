@@ -58,6 +58,22 @@ final class Contador: @unchecked Sendable { var v = -1 }
                     try ArquivoLegenda.vtt(ls.itens).write(to: base.appendingPathExtension(ls.lingua).appendingPathExtension("vtt"), atomically: true, encoding: .utf8)
                     print("\(ls.lingua): \(ls.itens.count) legendas")
                 }
+            case "traduz":
+                // traduz projeto.json entrada.srt saida.srt de para [modelo] ["nomes"]
+                guard args.count >= 6 else { uso() }
+                let ms = await Assistente.disponiveis()
+                for m in ms { print("  ", m.nome) }
+                let pedido = args.count > 6 ? args[6] : ""
+                guard let m = pedido.isEmpty ? ms.first : ms.first(where: { $0.id.contains(pedido) }) else { print("modelo não achado"); exit(1) }
+                let entrada = ArquivoLegenda.lerSRT(try String(contentsOf: URL(fileURLWithPath: args[2]), encoding: .utf8))
+                let inicioT = Date()
+                let m2 = ProcessInfo.processInfo.environment["MODELO_ERRADO"].map { Assistente(servico: m.servico, modelo: $0, detalhe: "") } ?? m   // teste do erro
+                let tarefa = Task { try await Traducao.traduzir(entrada, de: args[4], para: args[5], nomes: args.count > 7 ? args[7] : "", com: m2) }
+                if let c = ProcessInfo.processInfo.environment["CANCELA"].flatMap(Double.init) { Task { try? await Task.sleep(for: .seconds(c)); tarefa.cancel() } }
+                let saida = try await tarefa.value
+                try ArquivoLegenda.srt(saida).write(to: URL(fileURLWithPath: args[3]), atomically: true, encoding: .utf8)
+                print(String(format: "%@: %d de %d legendas em %.1f s; avisos: %d; tempos iguais: %@", m.nome, saida.count, entrada.count, Date().timeIntervalSince(inicioT),
+                             saida.filter { Traducao.aviso($0) != nil }.count, zip(saida, entrada).allSatisfy { $0.inicio == $1.inicio && $0.fim == $1.fim } ? "sim" : "NÃO"))
             case "transcreve":
                 // legendas da fala: transcreve projeto.json saida.srt pt "Narração,MJRoBot" ["nomes"]
                 guard args.count >= 5 else { uso() }

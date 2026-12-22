@@ -21,6 +21,11 @@ final class Estado: ObservableObject {
     @Published var folhaFala = false           // janela "Gerar legendas da fala" aberta
     @Published var transcrevendo: Double?      // andamento da transcrição
     var tarefaFala: Task<Void, Never>?
+    @Published var folhaTraducao = false       // janela "Traduzir legendas" aberta
+    @Published var traduzindo: Double?         // andamento da tradução
+    var tarefaTraducao: Task<Void, Never>?
+    @Published var revisao = ("", "")          // línguas da janela de revisão: original e tradução
+    var janelaRevisao: NSWindow?
     var edicaoTexto: String?                   // legenda cujo texto está sendo digitado (um desfazer só)
     @Published var trilhaAtiva: String?
     @Published var cabeca: Double = 0          // posição do cursor de reprodução, em segundos
@@ -33,7 +38,7 @@ final class Estado: ObservableObject {
     @Published var modificado = false
 
     let player = AVPlayer()
-    private var desfazer: [Projeto] = []
+    private(set) var desfazer: [Projeto] = []
     private var refazer: [Projeto] = []
     private var remontagem: Task<Void, Never>?
     private var erroMontagem: String?
@@ -68,6 +73,8 @@ final class Estado: ObservableObject {
         guard monitorTeclas == nil else { return }
         monitorTeclas = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
             guard let self else { return ev }
+            // na revisão da tradução e nas janelas de pergunta, as teclas são delas
+            if let k = NSApp.keyWindow, k.identifier?.rawValue == "revisao" || k.sheetParent != nil { return ev }
             if let r = NSApp.keyWindow?.firstResponder as? NSTextView, r.isEditable { return ev }
             let mods = ev.modifierFlags.intersection([.command, .option, .control])
             let tecla = ev.charactersIgnoringModifiers?.lowercased() ?? ""
@@ -140,11 +147,11 @@ final class Estado: ObservableObject {
 
     func desfazerUltima() {
         guard let p = desfazer.popLast() else { return }
-        refazer.append(projeto); projeto = p; modificado = true; remontar()
+        refazer.append(projeto); projeto = p; modificado = true; edicaoTexto = nil; remontar()
     }
     func refazerUltima() {
         guard let p = refazer.popLast() else { return }
-        desfazer.append(projeto); projeto = p; modificado = true; remontar()
+        desfazer.append(projeto); projeto = p; modificado = true; edicaoTexto = nil; remontar()
     }
     var podeDesfazer: Bool { !desfazer.isEmpty }
     var podeRefazer: Bool { !refazer.isEmpty }

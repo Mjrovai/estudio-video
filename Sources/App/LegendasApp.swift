@@ -178,6 +178,8 @@ struct MenuLegendas: View {
     var body: some View {
         Button("Nova legenda no cursor") { e.novaLegenda() }
         Button("Gerar legendas da fala…") { e.folhaFala = true }.disabled(e.transcrevendo != nil)
+        Button("Traduzir legendas…") { e.folhaTraducao = true }.disabled(e.projeto.legendas.isEmpty || e.traduzindo != nil)
+        Button("Revisar tradução…") { e.abrirRevisao() }.disabled(e.projeto.legendas.count < 2)
         Button("Importar legendas (.srt)…") { e.importarLegendas() }
         Button("Exportar legendas (SRT e VTT)…") { e.exportarLegendas() }.disabled(e.projeto.legendas.isEmpty)
     }
@@ -373,6 +375,12 @@ struct SecaoLegendasProjeto: View {
             .help("Língua desenhada na imagem do vídeo exportado. Os arquivos SRT e VTT de todas as línguas saem junto com o vídeo.")
         }
         Button { e.folhaFala = true } label: { Label("Gerar da fala…", systemImage: "waveform.badge.mic") }.disabled(e.transcrevendo != nil)
+        if !e.projeto.legendas.isEmpty {
+            HStack {
+                Button { e.folhaTraducao = true } label: { Label("Traduzir…", systemImage: "character.bubble") }.disabled(e.traduzindo != nil)
+                Button("Revisar…") { e.abrirRevisao() }.disabled(e.projeto.legendas.count < 2).help("Original e tradução lado a lado")
+            }
+        }
         HStack {
             Button("Importar .srt…") { e.importarLegendas() }
             Button("Nova no cursor") { e.novaLegenda() }

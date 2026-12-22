@@ -25,6 +25,7 @@ struct JanelaPrincipal: View {
                 .frame(minHeight: 200, idealHeight: 300)
         }
         .sheet(isPresented: $e.folhaFala) { FolhaFala().environmentObject(e) }
+        .sheet(isPresented: $e.folhaTraducao) { FolhaTraducao().environmentObject(e) }
         .navigationTitle(e.nomeProjeto + (e.modificado ? " — editado" : ""))
         .onDrop(of: [.fileURL], isTargeted: nil) { itens in
             Task {
@@ -87,6 +88,10 @@ struct Transporte: View {
                 ProgressView(value: f).frame(width: 160)
                 Text("ouvindo a fala \(Int(f * 100))%").font(.caption)
                 Button("Cancelar") { e.tarefaFala?.cancel() }.font(.caption)
+            } else if let f = e.traduzindo {
+                ProgressView(value: f).frame(width: 160)
+                Text("traduzindo \(Int(f * 100))%").font(.caption)
+                Button("Cancelar") { e.tarefaTraducao?.cancel() }.font(.caption)
             } else if let m = e.mensagem {
                 Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(m)
                 Button { e.mensagem = nil } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary)
