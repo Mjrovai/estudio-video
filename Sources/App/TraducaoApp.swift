@@ -156,7 +156,7 @@ struct Revisao: View {
                 }
             }
             Divider()
-            Text("Clique no tempo para ver a legenda no vídeo. Enter quebra a linha. As mudanças entram no projeto na hora; salve com ⌘S.")
+            Text("Clique no tempo para ver a legenda no vídeo. ⌥Enter quebra a linha. As mudanças entram no projeto na hora; salve com ⌘S.")
                 .font(.caption).foregroundStyle(.secondary).padding(8)
         }
         .frame(minWidth: 640, minHeight: 360)
