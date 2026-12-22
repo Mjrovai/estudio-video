@@ -35,11 +35,15 @@ struct Inspetor: View {
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
             linha("Início", valor(c.inicio) { v in e.mudar { $0.trilhas[i].clipes[j].inicio = max(0, v) } })
             linha("Duração", valor(c.duracao) { v in e.mudar { $0.trilhas[i].clipes[j].duracao = max(0.05, v) } })
-            linha("Do arquivo, a partir de", valor(c.de) { v in e.mudar { $0.trilhas[i].clipes[j].de = max(0, v) } })
+            if tipoMidia(c.arquivo) != .imagem { linha("Do arquivo, a partir de", valor(c.de) { v in e.mudar { $0.trilhas[i].clipes[j].de = max(0, v) } }) }
+        }
+        if tr.tipo == .video && tipoMidia(c.arquivo) == .imagem {
+            Divider()
+            PainelFoto(i: i, j: j)
         }
         Divider()
         Text(tr.tipo == .video ? "Entrada e saída pelo preto" : "Volume").font(.subheadline.bold())
-        if tr.tipo == .audio || !tr.muda {
+        if tr.tipo == .audio || (!tr.muda && tipoMidia(c.arquivo) != .imagem) {
             controleDB("Volume do clipe", c.volumeDB) { v in e.arrastar { $0.trilhas[i].clipes[j].volumeDB = v } }
         }
         controleFade("Entrada", c.fadeEntrada) { v in e.arrastar { $0.trilhas[i].clipes[j].fadeEntrada = v } }
@@ -84,6 +88,7 @@ struct Inspetor: View {
             Text("Transição de cada um com o anterior").font(.subheadline.bold())
             botoesFusao()
         }
+        if !e.fotosSelecionadas.isEmpty { Divider(); PainelGrupoFotos() }
         Divider()
         HStack {
             Button("Duplicar") { e.duplicar() }

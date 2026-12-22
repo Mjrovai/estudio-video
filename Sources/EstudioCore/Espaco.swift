@@ -3,7 +3,7 @@ import Foundation
 extension Projeto {
     /// Empurra tudo o que vem depois de t (clipes de todas as trilhas, títulos, legendas e marcadores) d segundos para a frente.
     /// Um clipe que atravessa t é dividido em dois.
-    public mutating func abrirEspaco(em t: Double, de d: Double) {
+    public mutating func abrirEspaco(em t: Double, de d: Double, pasta: URL) {
         guard d > 0 else { return }
         for i in trilhas.indices {
             var novos: [Clipe] = []
@@ -11,15 +11,20 @@ extension Projeto {
                 if c.inicio >= t - 0.02 { var m = c; m.inicio += d; novos.append(m) }
                 else if c.fim <= t + 0.02 { novos.append(c) }
                 else {
-                    var a = c, b = c; let corte = t - c.inicio
-                    a.duracao = corte; a.fadeSaida = 0
-                    b.id = UUID().uuidString; b.inicio = t + d; b.de += corte; b.duracao -= corte; b.fadeEntrada = 0
+                    let (a, b0) = dividir(c, em: t, pasta: pasta)
+                    var b = b0; b.inicio += d
                     novos += [a, b]
                 }
             }
             trilhas[i].clipes = novos
         }
         mover(depoisDe: t, d)
+    }
+
+    /// Os dois pedaços de um clipe cortado no instante t.
+    public func dividir(_ c: Clipe, em t: Double, pasta: URL) -> (Clipe, Clipe) {
+        c.dividido(em: t - c.inicio, foto: c.movimento == nil ? nil : Imagens.tamanho(url(de: c, pasta: pasta)),
+                   tela: CGSize(width: formato.largura, height: formato.altura))
     }
 
     /// O trecho vazio (sem clipe, título nem legenda em nenhuma trilha) em volta de t, com algo depois dele.

@@ -25,7 +25,7 @@ extension Estado {
     /// Título de abertura antes do vídeo: empurra tudo e põe o título no espaço aberto.
     func tituloAntes() {
         var t = Titulo.abertura(em: 0); t.fundo = .tela; t.entrada = .suave
-        mudar { $0.abrirEspaco(em: 0, de: t.duracao); $0.titulos.append(t) }
+        mudar { $0.abrirEspaco(em: 0, de: t.duracao, pasta: pasta); $0.titulos.append(t) }
         tituloSel = t.id
         player.pause(); irPara(t.transicao + 0.05)
         mensagem = "O vídeo, os sons e as legendas foram 4 s para a frente. Escreva o título no painel da direita."
@@ -33,7 +33,7 @@ extension Estado {
 
     func abrirEspaco(_ d: Double) {
         let t = cabeca
-        mudar { $0.abrirEspaco(em: t, de: d) }
+        mudar { $0.abrirEspaco(em: t, de: d, pasta: pasta) }
         mensagem = "Tudo depois do cursor foi \(String(format: "%g", d)) s para a frente, em todas as trilhas."
     }
 

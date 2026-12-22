@@ -39,6 +39,7 @@ public enum Montador {
         let faixa: AVMutableCompositionTrack
         let tamanho: CGSize
         let transformacao: CGAffineTransform
+        let foto: FotoNaTela?       // foto que se move ou preenche a tela
         let entraPorFusao: Double   // sobreposição com o clipe anterior da mesma trilha (vídeo)
     }
 
@@ -50,12 +51,23 @@ public enum Montador {
         var ativos: [URL: AVURLAsset] = [:]
         func ativo(_ c: Clipe) async throws -> AVURLAsset {
             var u = p.url(de: c, pasta: pasta)
-            if let a = ativos[u] { return a }
+            if !c.fotoSolta, let a = ativos[u] { return a }
             guard FileManager.default.fileExists(atPath: u.path) else { throw ErroMontagem.arquivoFaltando(c.arquivo) }
             let chave = u
+            if let f = foto(c, u) {
+                let (w, h) = Imagens.tamanhoSolta(f, c.movimento)
+                u = try await Imagens.video(de: u, largura: w, altura: h)
+                if let a = ativos[u] { return a }
+                let a = AVURLAsset(url: u, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+                ativos[u] = a; return a
+            }
             if tipoMidia(c.arquivo) == .imagem { u = try await Imagens.video(de: u, largura: p.formato.largura, altura: p.formato.altura) }
             let a = AVURLAsset(url: u, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
             ativos[chave] = a; return a
+        }
+
+        func foto(_ c: Clipe, _ u: URL) -> FotoNaTela? {
+            c.fotoSolta ? Imagens.tamanho(u).map { FotoNaTela(foto: $0, tela: CGSize(width: p.formato.largura, height: p.formato.altura), preencher: c.preencher) } : nil
         }
 
         var naImagem: [ClipeNaRaia] = []
@@ -84,7 +96,7 @@ public enum Montador {
                     try raiasV[raia!].0.insertTimeRange(faixa, of: fv, at: onde)
                     raiasV[raia!].1 = c.fim
                     let (tam, tf) = try await fv.load(.naturalSize, .preferredTransform)
-                    naImagem.append(ClipeNaRaia(clipe: c, ordem: ti, faixa: raiasV[raia!].0, tamanho: tam, transformacao: tf,
+                    naImagem.append(ClipeNaRaia(clipe: c, ordem: ti, faixa: raiasV[raia!].0, tamanho: tam, transformacao: tf, foto: foto(c, p.url(de: c, pasta: pasta)),
                                                 entraPorFusao: max(0, fimAnterior - c.inicio)))
                     fimAnterior = max(fimAnterior, c.fim)
                     if tr.muda { continue }
@@ -198,7 +210,13 @@ public enum Montador {
                 guard !vistas.contains(r.faixa.trackID) else { return nil }
                 vistas.insert(r.faixa.trackID)
                 let li = AVMutableVideoCompositionLayerInstruction(assetTrack: r.faixa)
-                li.setTransform(encaixe(r, render), at: ins.timeRange.start)
+                if let f = r.foto {
+                    let (q0, q1) = f.pontas(r.clipe.movimento), d = max(0.001, r.clipe.duracao)
+                    let ta = f.transformacao(f.entre(q0, q1, (a - r.clipe.inicio) / d), fonte: r.tamanho)
+                    let tb = f.transformacao(f.entre(q0, q1, (b - r.clipe.inicio) / d), fonte: r.tamanho)
+                    if ta == tb { li.setTransform(ta, at: ins.timeRange.start) }
+                    else { li.setTransformRamp(fromStart: ta, toEnd: tb, timeRange: ins.timeRange) }
+                } else { li.setTransform(encaixe(r, render), at: ins.timeRange.start) }
                 let oa = opacidade(r, a), ob = opacidade(r, b)
                 if abs(oa - ob) > 0.001 { li.setOpacityRamp(fromStartOpacity: oa, toEndOpacity: ob, timeRange: ins.timeRange) }
                 else { li.setOpacity(oa, at: ins.timeRange.start) }

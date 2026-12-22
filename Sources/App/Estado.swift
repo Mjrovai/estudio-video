@@ -45,8 +45,8 @@ final class Estado: ObservableObject {
     let player = AVPlayer()
     private(set) var desfazer: [Projeto] = []
     private var refazer: [Projeto] = []
-    private var remontagem: Task<Void, Never>?
-    private var erroMontagem: String?
+    var remontagem: Task<Void, Never>?
+    var erroMontagem: String?
     private var observador: Any?
 
     init() {
@@ -170,6 +170,9 @@ final class Estado: ObservableObject {
         remontagem = Task {
             try? await Task.sleep(for: .milliseconds(120))
             if Task.isCancelled { return }
+            // preparar uma foto leva um ou dois segundos na primeira vez
+            let aviso = "Preparando as fotos…", demora = Task { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { mensagem = aviso } }
+            defer { demora.cancel(); if mensagem == aviso { mensagem = nil } }
             do {
                 let m = try await Montador.montar(p, pasta: pasta)
                 if Task.isCancelled { return }
@@ -269,10 +272,7 @@ final class Estado: ObservableObject {
                     return sob && (selecao != nil ? c.id == selecao : p.trilhas[i].id == trilhaAtiva)
                 }
                 for j in alvo.reversed() {
-                    var a = p.trilhas[i].clipes[j], b = a
-                    let corte = t - a.inicio
-                    a.duracao = corte; a.fadeSaida = 0
-                    b.id = UUID().uuidString; b.inicio = t; b.de += corte; b.duracao -= corte; b.fadeEntrada = 0
+                    let (a, b) = p.dividir(p.trilhas[i].clipes[j], em: t, pasta: pasta)
                     p.trilhas[i].clipes[j] = a
                     p.trilhas[i].clipes.insert(b, at: j + 1)
                 }

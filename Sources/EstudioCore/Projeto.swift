@@ -112,6 +112,9 @@ public struct Clipe: Codable, Equatable, Identifiable, Sendable {
     public var fadeEntrada: Double = 0
     public var fadeSaida: Double = 0
     public var nome: String?
+    /// Fotos: preencher a tela (cortando o que sobra) em vez de mostrar a foto inteira, e o movimento lento.
+    public var preencher = false
+    public var movimento: Movimento?
 
     public var fim: Double { inicio + duracao }
 
@@ -121,7 +124,7 @@ public struct Clipe: Codable, Equatable, Identifiable, Sendable {
         self.volumeDB = volumeDB; self.fadeEntrada = fadeEntrada; self.fadeSaida = fadeSaida; self.nome = nome
     }
 
-    enum CodingKeys: String, CodingKey { case id, arquivo, inicio, de, duracao, volumeDB = "volume_db", fadeEntrada = "fade_entrada", fadeSaida = "fade_saida", nome }
+    enum CodingKeys: String, CodingKey { case id, arquivo, inicio, de, duracao, volumeDB = "volume_db", fadeEntrada = "fade_entrada", fadeSaida = "fade_saida", nome, preencher, movimento }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
@@ -133,6 +136,8 @@ public struct Clipe: Codable, Equatable, Identifiable, Sendable {
         fadeEntrada = try c.decodeIfPresent(Double.self, forKey: .fadeEntrada) ?? 0
         fadeSaida = try c.decodeIfPresent(Double.self, forKey: .fadeSaida) ?? 0
         nome = try c.decodeIfPresent(String.self, forKey: .nome)
+        preencher = try c.decodeIfPresent(Bool.self, forKey: .preencher) ?? false
+        movimento = try c.decodeIfPresent(Movimento.self, forKey: .movimento)
     }
 
     /// Nome curto para mostrar no clipe.

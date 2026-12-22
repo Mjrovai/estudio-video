@@ -171,3 +171,7 @@ Lista `titulos` no projeto.json, numa trilha própria. Três modelos: abertura, 
 
 - "Título antes do vídeo" abre 4 s no começo e empurra clipes, títulos, legendas e marcadores (`Espaco.swift`). "Empurrar tudo a partir do cursor" faz o mesmo em qualquer ponto, dividindo os clipes que o atravessam.
 - Cores: paleta pronta no painel, além do seletor do macOS.
+
+## Movimento nas fotos (22/12/2026)
+
+Cada foto pode aparecer inteira ou preencher a tela, e se mover devagar: aproximar, afastar, deslizar (4 direções) ou "do meu jeito", com quadros de início e fim arrastáveis no painel. `Movimento.swift` faz as contas para o preview, a exportação e o painel. A foto é preparada no tamanho do momento mais próximo (até 4096 px). Dividir um clipe continua o movimento no pedaço seguinte.
