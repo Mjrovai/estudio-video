@@ -51,6 +51,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 wf.close()
             }
         }
+        if let r = amb["ESTUDIO_RASCUNHO"] { Task { try? await Task.sleep(for: .seconds(2)); await testarRascunho(estado, URL(fileURLWithPath: r), lingua: amb["ESTUDIO_LINGUA"] ?? "es") } }
+        if let r = amb["ESTUDIO_TRADUZTEXTOS"] { Task { try? await Task.sleep(for: .seconds(2)); await testarTraducaoDosTextos(estado, URL(fileURLWithPath: r)) } }
         if let r = amb["ESTUDIO_ROTEIRO"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let cs = estado.projeto.trilhas.filter { $0.tipo == .video }.flatMap(\.clipes); if let i = Int(r), i > 1, i <= cs.count { estado.selecao = cs[i - 1].id }; estado.abrirRoteiro() } }
         if let f = amb["ESTUDIO_SLIDES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarSlides(estado, URL(fileURLWithPath: f)) } }
         if amb["ESTUDIO_NARRA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarNarracao(estado, w) } }

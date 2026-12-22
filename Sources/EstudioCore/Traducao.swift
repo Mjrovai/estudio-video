@@ -5,7 +5,7 @@ public enum ErroTraducao: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .foraDoAr(let n): return "O \(n) não respondeu. Confira se ele está aberto."
-        case .resposta(let m): return "A tradução falhou: \(m)"
+        case .resposta(let m): return "O modelo falhou: \(m)"
         case .incompleta(let n): return "O modelo deixou \(n) legendas sem tradução. Tente de novo ou escolha outro modelo."
         }
     }
@@ -17,7 +17,9 @@ public struct Assistente: Hashable, Identifiable, Sendable {
     public var servico: Servico
     public var modelo: String
     public var detalhe: String
-    public init(servico: Servico, modelo: String, detalhe: String) { self.servico = servico; self.modelo = modelo; self.detalhe = detalhe }
+    /// Lê imagens.
+    public var visao = false
+    public init(servico: Servico, modelo: String, detalhe: String, visao: Bool = false) { self.servico = servico; self.modelo = modelo; self.detalhe = detalhe; self.visao = visao }
     public var id: String { servico.rawValue + ":" + modelo }
     public var nome: String { "\(servico.rawValue) · \(modelo.components(separatedBy: "/").last ?? modelo)\(detalhe)" }
 
@@ -39,26 +41,44 @@ public struct Assistente: Hashable, Identifiable, Sendable {
         let lista = await ler(bases[.splash]! + "/v1/models")?["data"] as? [[String: Any]] ?? []
         // os que têm "root" são apelidos do mesmo modelo: fica o apelido, que é mais curto
         let raizes = Set(lista.compactMap { $0["root"] as? String })
-        return lista.compactMap { $0["id"] as? String }.filter { !raizes.contains($0) }.map { Assistente(servico: .splash, modelo: $0, detalhe: "") }
+        return lista.compactMap { m in
+            guard let n = m["id"] as? String, !raizes.contains(n) else { return nil }
+            return Assistente(servico: .splash, modelo: n, detalhe: "", visao: m["vision"] as? Bool ?? false)
+        }
     }
     private static func ollama() async -> [Assistente] {
         let lista = await ler(bases[.ollama]! + "/api/tags")?["models"] as? [[String: Any]] ?? []
-        return lista.compactMap { m in
+        var r: [Assistente] = lista.compactMap { m in
             // fora: modelos que rodam na nuvem, de busca, de imagem e os pequenos demais para traduzir
             guard let n = m["name"] as? String, (m["remote_host"] as? String ?? "").isEmpty, !n.contains("cloud"),
                   !["embed", "flux", "moondream"].contains(where: n.contains), let t = m["size"] as? Double, t > 1.8e9 else { return nil }
             return Assistente(servico: .ollama, modelo: n, detalhe: String(format: " (%.0f GB)", t / 1e9))
         }
+        for i in r.indices {
+            var q = URLRequest(url: URL(string: bases[.ollama]! + "/api/show")!); q.httpMethod = "POST"; q.timeoutInterval = 4
+            q.httpBody = try? JSONSerialization.data(withJSONObject: ["model": r[i].modelo])
+            if let (d, _) = try? await URLSession.shared.data(for: q), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+                r[i].visao = (j["capabilities"] as? [String] ?? []).contains("vision")
+            }
+        }
+        return r
     }
 
     /// Uma pergunta, uma resposta, sem a etapa de raciocínio (para traduzir ela só atrasa).
-    func perguntar(_ sistema: String, _ texto: String) async throws -> String {
-        let msgs = [["role": "system", "content": sistema], ["role": "user", "content": texto]]
+    func perguntar(_ sistema: String, _ texto: String, imagem: Data? = nil, temperatura: Double = 0.2) async throws -> String {
+        var pessoa: [String: Any] = ["role": "user", "content": texto]
+        if let i = imagem?.base64EncodedString() {
+            switch servico {
+            case .splash: pessoa["content"] = [["type": "text", "text": texto], ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + i]]] as [[String: Any]]
+            case .ollama: pessoa["images"] = [i]
+            }
+        }
+        let msgs: [[String: Any]] = [["role": "system", "content": sistema], pessoa]
         var corpo: [String: Any] = ["model": modelo, "messages": msgs, "stream": false]
         let caminho: String
         switch servico {
-        case .splash: caminho = "/v1/chat/completions"; corpo["temperature"] = 0.2; corpo["chat_template_kwargs"] = ["enable_thinking": false]
-        case .ollama: caminho = "/api/chat"; corpo["think"] = false; corpo["options"] = ["temperature": 0.2, "num_ctx": 8192]
+        case .splash: caminho = "/v1/chat/completions"; corpo["temperature"] = temperatura; corpo["chat_template_kwargs"] = ["enable_thinking": false]
+        case .ollama: caminho = "/api/chat"; corpo["think"] = false; corpo["options"] = ["temperature": temperatura, "num_ctx": 8192]
         }
         var r = URLRequest(url: URL(string: Self.bases[servico]! + caminho)!)
         r.httpMethod = "POST"; r.timeoutInterval = 300

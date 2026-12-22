@@ -18,6 +18,13 @@ final class Contador: @unchecked Sendable { var v = -1 }
     static func main() async {
         let args = Array(CommandLine.arguments.dropFirst())
         guard args.count >= 2 else { uso() }
+        if args[0] == "rascunha" {   // imagem, língua, parte do nome do modelo
+            let ms = await Assistente.disponiveis().filter(\.visao); print("leem imagens:", ms.map(\.nome).joined(separator: ", "))
+            guard let m = ms.first(where: { args.count < 4 || $0.id.contains(args[3]) }) else { print("sem modelo"); exit(1) }
+            do { print(m.nome + ":", try await Rascunho.escrever(imagem: URL(fileURLWithPath: args[1]), numero: 1, titulos: ["1."], antes: [], lingua: args.count > 2 ? args[2] : "pt", tamanho: .media, orientacao: "", com: m)) }
+            catch { print("erro:", error.localizedDescription); exit(1) }
+            return
+        }
         let url = URL(fileURLWithPath: args[1]).standardizedFileURL
         let pasta = url.deletingLastPathComponent()
 

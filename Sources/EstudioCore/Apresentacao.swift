@@ -29,7 +29,7 @@ public enum Apresentacao {
         let copia = temp.appendingPathComponent("a.pptx")
         try fm.copyItem(at: arquivo, to: copia)
         progresso(0.05, "lendo as notas")
-        struct S: Decodable { var titulo: String, oculto: Bool, notas: String }
+        struct S: Decodable { var titulo: String, oculto: Bool, notas: String, texto: String }
         let todos: [S]
         do { todos = try JSONDecoder().decode([S].self, from: try await rodar(python(), ["-I", try script().path, copia.path])) }
         catch let e as ErroApresentacao { throw e } catch { throw ErroApresentacao.falhou("as notas não puderam ser lidas") }
@@ -69,7 +69,8 @@ public enum Apresentacao {
                 await Task.yield()
             }
         } catch { for s in r { try? fm.removeItem(at: s.imagem) }; throw error }
-        return (r, lingua(r.map(\.notas).joined(separator: "\n")), doPDF)
+        let notas = r.map(\.notas).filter { !$0.isEmpty }.joined(separator: "\n")
+        return (r, lingua(notas.isEmpty ? visiveis.map(\.texto).joined(separator: "\n") : notas), doPDF)
     }
 
     /// Notas para falar: sem linhas que são só um link nem indicações entre colchetes ("[clique]"), menos as marcas da voz ("[pausa]").
@@ -79,7 +80,7 @@ public enum Apresentacao {
             .filter { !$0.isEmpty && $0.range(of: #"^(https?://|www\.)\S+$"#, options: .regularExpression) == nil }.joined(separator: "\n")
     }
 
-    static func lingua(_ s: String) -> String {
+    public static func lingua(_ s: String) -> String {
         let n = NLLanguageRecognizer(); n.languageConstraints = [.portuguese, .english, .spanish]; n.processString(s)
         return n.dominantLanguage?.rawValue ?? "pt"
     }

@@ -45,13 +45,14 @@ extension Estado {
                 guard url == deQuem else { return }
                 let nome = u.deletingPathExtension().lastPathComponent, voz = Voz.todas.first { $0.idiomas.contains(r.lingua) }?.id ?? "rovai"
                 mudar { p in
+                    p.lingua = r.lingua
                     if p.nome == "Sem título" { p.nome = nome }
                     p.por(r.slides.map { ($0, caminho($0.imagem)) }, em: p.duracao, voz: voz, lingua: r.lingua)
                 }
                 let sem = r.slides.filter(\.notas.isEmpty).count
                 // projeto que nasceu desta importação: já fica guardado. Num que já existia, quem salva é a pessoa.
                 if vazio, let u = url, PastaProjeto.eh(u) { salvar() }
-                mensagem = "\(r.slides.count) slides\(sem > 0 ? ", \(sem) sem notas" : "")\(r.doPDF ? ", com as imagens do PDF ao lado" : ""). Revise o texto e gere a voz."
+                mensagem = "\(r.slides.count) slides\(sem > 0 ? ", \(sem) sem notas" : "")\(r.doPDF ? ", com as imagens do PDF ao lado" : ""). " + (sem > 0 ? "Escreva os que faltam, ou use Escrever com IA para um primeiro rascunho." : "Revise o texto e gere a voz.")
                 abrirRoteiro()
             } catch { mensagem = Task.isCancelled ? "Importação cancelada." : error.localizedDescription }
         }
@@ -61,7 +62,7 @@ extension Estado {
     func abrirRoteiro(em c: String? = nil) {
         irNoRoteiro = c ?? selecao
         if let w = janelaRoteiro { w.makeKeyAndOrderFront(nil); return }
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 700), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1080, height: 720), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         w.title = "Roteiro"
         w.identifier = NSUserInterfaceItemIdentifier("revisao-roteiro")
         w.isReleasedWhenClosed = false
@@ -72,7 +73,7 @@ extension Estado {
 
     /// Texto da narração de uma imagem, criando-a se ainda não existe.
     func escreverNarracao(clipe id: String, _ texto: String) {
-        if let n = projeto.narracoes.first(where: { $0.clipe == id }) { if n.texto != texto { editarNarracao(n.id, texto: true) { $0.texto = texto } } }
+        if let n = projeto.narracoes.first(where: { $0.clipe == id }) { if n.texto != texto { editarNarracao(n.id, texto: true) { $0.texto = texto; $0.rascunho = nil } } }
         else if !texto.isEmpty { var n = Narracao(clipe: id); n.texto = texto; criar(n); edicaoTexto = projeto.narracoes.last?.id }
     }
 }
@@ -98,18 +99,19 @@ struct Roteiro: View {
                     Picker("Voz", selection: Binding(get: { b.voz }, set: { v in todos { $0.voz = v; if let i = Voz.com(v)?.idiomas, !i.contains($0.lingua) { $0.lingua = i.first ?? "pt" } } })) {
                         ForEach(Voz.todas) { Text($0.nome).tag($0.id) }
                     }.fixedSize()
-                    Picker("Língua", selection: Binding(get: { b.lingua }, set: { v in todos { $0.lingua = v } })) {
-                        ForEach(Voz.com(b.voz)?.idiomas ?? ["pt"], id: \.self) { Text(["pt": "Português", "en": "Inglês", "es": "Espanhol"][$0] ?? $0).tag($0) }
-                    }.fixedSize()
                 }
+                Picker("Narrar em", selection: Binding(get: { e.linguaDoRascunho }, set: { e.narrarEm($0) })) { Text("Português").tag("pt"); Text("Inglês").tag("en"); Text("Espanhol").tag("es") }
+                    .fixedSize().help("Língua da voz e das legendas. Pode ser diferente da dos slides")
                 Picker("Qualidade", selection: $tomadas) { Text("Melhor (3 tomadas)").tag(3); Text("Rascunho (1 tomada)").tag(1) }.fixedSize()
                     .help("Com 3 tomadas, o app grava cada frase três vezes e fica com a melhor")
+                BotaoRascunho()
                 Spacer()
                 if !faltam.isEmpty {
                     Button("Marcar todos") { e.semNarrar.subtract(faltam.map(\.id)) }.fixedSize().disabled(fila.count == faltam.count)
                     Button("Desmarcar todos") { e.semNarrar.formUnion(faltam.map(\.id)) }.fixedSize().disabled(fila.isEmpty)
                 }
             }.padding(12)
+            AvisoLingua()
             Divider()
             ScrollViewReader { rolo in
             ScrollView {
@@ -130,12 +132,14 @@ struct Roteiro: View {
                     Button("Parar") { e.tarefaNarracao?.cancel() }.help("O que já ficou pronto continua no projeto")
                 } else if let m = e.mensagem { Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                 Spacer()
+                let crus = porClipe.values.filter { $0.rascunho == true }.count
+                if crus > 0 { Label("\(crus) por revisar", systemImage: "sparkles").font(.caption).foregroundStyle(.orange).help("Rascunhos da IA que você ainda não editou nem marcou como revisados") }
                 if !fila.isEmpty { Text("\(fila.count) por gerar · \(Self.tempo(segundos)) de fala · leva uns \(Self.tempo(Self.espera(fila, tomadas)))").font(.caption).foregroundStyle(.secondary) }
                 Button { e.narrar(fila.map(\.id), tomadas: tomadas) } label: { Label(faltam.isEmpty ? "Tudo gerado" : fila.isEmpty ? "Nenhum marcado" : "Gerar áudio e legendas (\(fila.count))", systemImage: "waveform.badge.mic") }
                     .buttonStyle(.borderedProminent).disabled(fila.isEmpty || e.narrando != nil)
             }.padding(12)
         }
-        .frame(minWidth: 860, minHeight: 420)
+        .frame(minWidth: 1040, minHeight: 420)
     }
 
     func rolar(_ r: ScrollViewProxy) {
@@ -187,8 +191,12 @@ struct LinhaRoteiro: View {
                             Button("Outra tomada") { e.narrar([n.id], outra: true) }.disabled(e.narrando != nil)
                         }
                         if let d = n.duvida, !n.falta { Label("Ouça com atenção", systemImage: "ear").foregroundStyle(.orange).help(d) }
-                    } else { Text("Sem texto: fica em silêncio por \(Roteiro.tempo(c.duracao)).").foregroundStyle(.secondary) }
+                    } else {
+                        if tipoMidia(c.arquivo) == .imagem { Button { e.rascunhar([c.id]) } label: { Label("Escrever com IA", systemImage: "sparkles") }.disabled(e.narrando != nil).help("Um modelo deste Mac olha este slide e escreve um primeiro rascunho") }
+                        Text("Sem texto: fica em silêncio por \(Roteiro.tempo(c.duracao)).").foregroundStyle(.secondary)
+                    }
                     Spacer()
+                    if let n { MarcaRascunho(n: n) }
                 }.font(.caption)
             }
         }

@@ -19,6 +19,10 @@ public struct Narracao: Codable, Equatable, Identifiable, Sendable {
     public var gerado: String?
     /// Frases em que o Whisper ouviu outra coisa.
     public var duvida: String?
+    /// Texto escrito pela IA que ninguém revisou ainda.
+    public var rascunho: Bool?
+    /// O rascunho é uma tradução do texto da pessoa.
+    public var traduzido: Bool?
     /// Lugares da última vez, para o som e as legendas acompanharem a imagem.
     /// Quanto a foto já foi alongada por causa da fala.
     var esticado: Double?

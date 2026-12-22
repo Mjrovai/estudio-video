@@ -24,6 +24,7 @@ extension Estado {
     func criar(_ novo: Narracao) {
         var n = novo
         if let u = projeto.narracoes.last { n.voz = u.voz; n.lingua = u.lingua; n.comLegenda = u.comLegenda }
+        else if let l = projeto.lingua { n.lingua = l; if !(Voz.com(n.voz)?.idiomas.contains(l) ?? false), let v = Voz.todas.first(where: { $0.idiomas.contains(l) }) { n.voz = v.id } }
         comecarArraste(); arrastar { $0.narracoes.append(n) }
     }
 
@@ -121,12 +122,13 @@ struct PainelNarracao: View {
             Text("Narração").font(sozinha ? .headline : .subheadline.bold())
             Text(n.clipe == nil ? "Começa em \(relogio(e.projeto.comeco(n)))" : "Acompanha esta imagem ou vídeo.").font(.caption).foregroundStyle(.secondary)
             if let c = n.clipe { Button { e.abrirRoteiro(em: c) } label: { Label("Ver todos no Roteiro…", systemImage: "list.bullet.rectangle") } }
-            CampoTexto(ler: { e.projeto.narracoes.first { $0.id == n.id }?.texto ?? "" }, gravar: { v in e.editarNarracao(n.id, texto: true) { $0.texto = v } },
+            CampoTexto(ler: { e.projeto.narracoes.first { $0.id == n.id }?.texto ?? "" }, gravar: { v in e.editarNarracao(n.id, texto: true) { $0.texto = v; $0.rascunho = nil } },
                        pedirFoco: e.focarNarracao, focoAoAbrir: n.texto.isEmpty && e.narracaoRecente, chave: "painel")
                 .id(n.id).frame(height: 130)
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(.gray.opacity(0.35)))
                 .overlay(alignment: .topLeading) { if n.texto.isEmpty { Text("Escreva aqui o que a voz deve dizer.").foregroundStyle(.tertiary).padding(.leading, 6).padding(.top, 4).allowsHitTesting(false) } }
             MenuExpressao(chave: "painel")
+            HStack { MarcaRascunho(n: n) }.font(.caption)
             if !n.vazia { Text("cerca de \(max(1, Int(n.estimativa.rounded()))) s de fala. Uma linha nova faz uma pausa maior.").font(.caption).foregroundStyle(.secondary) }
             Picker("Voz", selection: Binding(get: { n.voz }, set: { v in e.editarNarracao(n.id) { $0.voz = v; if let i = Voz.com(v)?.idiomas, !i.contains($0.lingua) { $0.lingua = i.first ?? "pt" } } })) {
                 ForEach(Voz.todas) { Text($0.nome).tag($0.id) }
@@ -168,6 +170,9 @@ struct ConviteNarracao: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Narração").font(.subheadline.bold())
             Button { e.novaNarracao() } label: { Label("Escrever narração…", systemImage: "text.bubble") }
+            if let c = e.selecao, e.semTexto.contains(where: { $0.id == c }) {
+                Button { e.rascunhar([c]) } label: { Label("Escrever com IA", systemImage: "sparkles") }.disabled(e.narrando != nil).help("Um modelo deste Mac olha a imagem e escreve um primeiro rascunho")
+            }
             Text("Escreva o texto; o app cria a voz e as legendas aqui.").font(.caption).foregroundStyle(.secondary)
         }
     }
