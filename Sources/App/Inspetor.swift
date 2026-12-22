@@ -12,6 +12,8 @@ struct Inspetor: View {
                     PainelTitulo(i: i)
                 } else if let (l, i) = e.legendaSelecionada {
                     PainelLegenda(l: l, i: i)
+                } else if e.selecao == nil, let k = e.narracaoSelecionada {
+                    PainelNarracao(k: k, sozinha: true)
                 } else if e.grupo.count > 1 {
                     painelGrupo()
                 } else if let (i, j) = e.clipeSelecionado {
@@ -37,6 +39,8 @@ struct Inspetor: View {
             linha("Duração", valor(c.duracao) { v in e.mudar { $0.trilhas[i].clipes[j].duracao = max(0.05, v) } })
             if tipoMidia(c.arquivo) != .imagem { linha("Do arquivo, a partir de", valor(c.de) { v in e.mudar { $0.trilhas[i].clipes[j].de = max(0, v) } }) }
         }
+        if let k = e.narracaoSelecionada { Divider(); PainelNarracao(k: k).id(e.projeto.narracoes[k].id) }
+        else if tr.tipo == .video { Divider(); ConviteNarracao() }
         if tr.tipo == .video {
             Divider()
             PainelPip(i: i, j: j)
@@ -136,6 +140,8 @@ struct Inspetor: View {
             Button("+ Vídeo") { e.adicionarTrilha(.video) }
             Button("+ Áudio") { e.adicionarTrilha(.audio) }
         }
+        Divider()
+        SecaoNarracoes()
         Divider()
         SecaoLegendasProjeto()
         Divider()

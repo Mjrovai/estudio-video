@@ -204,6 +204,7 @@ struct Faixa: View {
             MenuMarcadores(aqui: mouse.v)
             Divider()
             Menu("Novo título") { MenuTitulos() }
+            Button("Escrever narração no cursor…") { e.selecao = nil; e.novaNarracao() }
             MenuEspaco(e: e)
             MenuLegendas()
         }

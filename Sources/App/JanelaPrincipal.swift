@@ -78,6 +78,7 @@ struct Transporte: View {
             Button { e.apagarSelecao() } label: { Label("Apagar", systemImage: "trash") }.help("Apagar o clipe selecionado (Delete)").disabled(e.selecao == nil && e.tituloSel == nil && e.legendaSel == nil)
             Button { e.fusaoComAnterior(0.5) } label: { Label("Fusão", systemImage: "square.on.square") }.help("Fusão de 0,5 s com o clipe anterior (⌘T)").disabled(e.selecao == nil)
             Menu { MenuTitulos() } label: { Label("Título", systemImage: "textformat") }.menuStyle(.borderlessButton).fixedSize().help("Pôr um texto na tela")
+            Button { e.novaNarracao() } label: { Label("Narração", systemImage: "text.bubble") }.help("Escrever um texto para ser falado: na imagem selecionada ou a partir do cursor")
             Button { e.desfazerUltima() } label: { Image(systemName: "arrow.uturn.backward") }.help("Desfazer (⌘Z)").disabled(!e.podeDesfazer)
             Button { e.zoom = max(e.zoom / 1.5, 1) } label: { Image(systemName: "minus.magnifyingglass") }.help("Afastar (−)")
             Button { e.zoom = min(e.zoom * 1.5, 400) } label: { Image(systemName: "plus.magnifyingglass") }.help("Aproximar (+)")
@@ -101,6 +102,10 @@ struct Transporte: View {
                 ProgressView(value: f).frame(width: 160)
                 Text("ouvindo a fala \(Int(f * 100))%").font(.caption)
                 Button("Cancelar") { e.tarefaFala?.cancel() }.font(.caption)
+            } else if let (f, etapa) = e.narrando {
+                ProgressView(value: f).frame(width: 160)
+                Text("\(etapa) \(Int(f * 100))%").font(.caption)
+                Button("Cancelar") { e.tarefaNarracao?.cancel() }.font(.caption)
             } else if let f = e.traduzindo {
                 ProgressView(value: f).frame(width: 160)
                 Text("traduzindo \(Int(f * 100))%").font(.caption)

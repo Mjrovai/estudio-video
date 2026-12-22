@@ -48,7 +48,7 @@ extension Projeto {
         return d
     }
 
-    private mutating func mover(depoisDe t: Double, _ d: Double) {
+    mutating func mover(depoisDe t: Double, _ d: Double) {
         for i in titulos.indices where titulos[i].inicio >= t - 0.02 { titulos[i].inicio = max(0, titulos[i].inicio + d); titulos[i].fim += d }
         for l in legendas.indices { for i in legendas[l].itens.indices where legendas[l].itens[i].inicio >= t - 0.02 {
             legendas[l].itens[i].inicio = max(0, legendas[l].itens[i].inicio + d); legendas[l].itens[i].fim += d

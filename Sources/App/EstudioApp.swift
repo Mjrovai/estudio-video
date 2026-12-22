@@ -39,6 +39,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
             }
         }
+        if amb["ESTUDIO_NARRA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarNarracao(estado, w) } }
         // ESTUDIO_PIP=1: vídeo pequeno num canto
         if amb["ESTUDIO_PIP"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarPip(estado, w) } }
         // ESTUDIO_MOVE=1: movimento das fotos, com o projeto de três imagens
@@ -225,6 +226,7 @@ struct EstudioApp: App {
                 Button("Tirar todos os marcadores") { estado.tirarTodosMarcadores() }.disabled(estado.projeto.marcadores.isEmpty)
                 Divider()
                 Menu("Novo título") { MenuTitulos().environmentObject(estado) }
+                Button("Escrever narração…") { estado.novaNarracao() }
                 MenuEspaco(e: estado)
                 MenuMovimento(e: estado)
                 Button("Pequeno num canto (PIP)") { estado.porPip(true) }

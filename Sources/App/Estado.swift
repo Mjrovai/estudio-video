@@ -10,7 +10,7 @@ final class Estado: ObservableObject {
     @Published var projeto: Projeto
     @Published var url: URL?
     @Published var selecao: String? {          // id do clipe selecionado
-        didSet { if selecao != nil { legendaSel = nil; tituloSel = nil }; selecoes = selecao.map { [$0] } ?? [] }
+        didSet { if selecao != nil { legendaSel = nil; tituloSel = nil }; selecoes = selecao.map { [$0] } ?? []; narracaoSel = nil }
     }
     @Published var selecoes: Set<String> = []  // todos os clipes selecionados (inclui o principal, `selecao`)
     @Published var laco: CGRect?               // retângulo de seleção sendo desenhado
@@ -28,6 +28,11 @@ final class Estado: ObservableObject {
     @Published var folhaTraducao = false       // janela "Traduzir legendas" aberta
     @Published var traduzindo: Double?         // andamento da tradução
     var tarefaTraducao: Task<Void, Never>?
+    @Published var narrando: (Double, String)? // andamento da narração e o que está fazendo
+    var tarefaNarracao: Task<Void, Never>?
+    @Published var narracaoSel: String?        // narração escolhida na lista ou criada no cursor
+    @Published var focarNarracao = 0 { didSet { narracaoRecente = true; Task { try? await Task.sleep(for: .seconds(1)); narracaoRecente = false } } }
+    var narracaoRecente = false                // acabou de ser criada: o cursor de texto vai para ela
     @Published var revisao = ("", "")          // línguas da janela de revisão: original e tradução
     var janelaRevisao: NSWindow?
     private var soltoAceito: URL?              // projeto sem pasta que a pessoa quis salvar assim mesmo
@@ -142,13 +147,13 @@ final class Estado: ObservableObject {
         desfazer.append(projeto); refazer.removeAll()
         if desfazer.count > 200 { desfazer.removeFirst() }
         edicaoTexto = nil; mensagem = nil
-        f(&projeto); modificado = true; remontar()
+        f(&projeto); projeto.acompanharNarracoes(); modificado = true; remontar()
     }
 
     /// Arrastes: uma cópia para desfazer no começo, remontagem só no fim.
     func comecarArraste() { desfazer.append(projeto); refazer.removeAll() }
     func arrastar(_ f: (inout Projeto) -> Void) { f(&projeto); modificado = true }
-    func terminarArraste() { remontar() }
+    func terminarArraste() { projeto.acompanharNarracoes(); remontar() }
 
     func desfazerUltima() {
         guard let p = desfazer.popLast() else { return }
@@ -595,7 +600,7 @@ final class Estado: ObservableObject {
     func novo() {
         guard confirmarDescarte() else { return }
         self.projeto = Estado().projeto
-        url = nil; selecao = nil; legendaSel = nil; tituloSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false; irPara(0); remontar()
+        url = nil; selecao = nil; narracaoSel = nil; legendaSel = nil; tituloSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false; irPara(0); remontar()
     }
 
     func abrir() {

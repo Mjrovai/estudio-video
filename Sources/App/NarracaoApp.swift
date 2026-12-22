@@ -1,0 +1,194 @@
+import EstudioCore
+import SwiftUI
+
+extension Estado {
+    var narracaoSelecionada: Int? {
+        // sem clipe selecionado, a escolhida na lista ou criada no cursor
+        guard let c = selecao else { return narracaoSel.flatMap { s in projeto.narracoes.firstIndex { $0.id == s } } }
+        return projeto.narracoes.firstIndex { $0.som == c || $0.clipe == c }
+    }
+
+    /// Botão e menus: na imagem ou vídeo selecionado, ou solta a partir do cursor.
+    func novaNarracao() {
+        legendaSel = nil; tituloSel = nil
+        if let (i, j) = clipeSelecionado, narracaoSelecionada != nil || projeto.trilhas[i].tipo == .video {
+            let c = projeto.trilhas[i].clipes[j]
+            if narracaoSelecionada == nil { criar(Narracao(clipe: c.id)) }
+        } else {
+            selecao = nil
+            let n = Narracao(inicio: cabeca)
+            criar(n); narracaoSel = n.id
+        }
+        focarNarracao += 1
+    }
+    func criar(_ novo: Narracao) {
+        var n = novo
+        if let u = projeto.narracoes.last { n.voz = u.voz; n.lingua = u.lingua; n.comLegenda = u.comLegenda }
+        comecarArraste(); arrastar { $0.narracoes.append(n) }
+    }
+
+    func editarNarracao(_ id: String, texto: Bool = false, _ f: (inout Narracao) -> Void) {
+        if !(texto && edicaoTexto == id) { comecarArraste() }
+        edicaoTexto = texto ? id : nil
+        arrastar { p in if let k = p.narracoes.firstIndex(where: { $0.id == id }) { f(&p.narracoes[k]) } }
+    }
+
+    func apagarNarracao(_ id: String) {
+        mudar { p in
+            guard let k = p.narracoes.firstIndex(where: { $0.id == id }) else { return }
+            var n = p.narracoes[k]; p.tirarVoz(&n); p.narracoes.remove(at: k)
+        }
+        if narracaoSel == id { narracaoSel = nil }
+    }
+
+    func selecionarNarracao(_ n: Narracao) {
+        legendaSel = nil; tituloSel = nil; selecao = n.clipe ?? n.som
+        if selecao == nil { narracaoSel = n.id }
+        irPara(projeto.comeco(n))
+    }
+
+    /// Lugar dos arquivos de voz: a pasta do projeto; antes do primeiro ⌘S, uma pasta do app (o ⌘S copia para o projeto).
+    private var pastaDasVozes: URL {
+        if PastaProjeto.eh(url) { return pasta.appendingPathComponent("midias") }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Estudio/narracoes")
+    }
+
+    func narrar(_ ids: [String], outra: Bool = false) {
+        guard tarefaNarracao == nil else { return }
+        let ns = projeto.narracoes.filter { ids.contains($0.id) && !$0.vazia }.sorted { projeto.comeco($0) < projeto.comeco($1) }
+        guard !ns.isEmpty else { mensagem = "Escreva o texto da narração primeiro."; return }
+        let destino = pastaDasVozes, deQuem = url
+        let trocas = Narrador.trocas(UserDefaults.standard.string(forKey: "pronuncia") ?? Estado.pronunciaPadrao)
+        // um pedido por voz e língua: as falas da mesma voz saem com o mesmo volume e timbre
+        var grupos: [[Narracao]] = []
+        for n in ns { if let g = grupos.firstIndex(where: { $0[0].voz == n.voz && $0[0].lingua == n.lingua }) { grupos[g].append(n) } else { grupos.append([n]) } }
+        narrando = (0, "abrindo a voz"); mensagem = nil
+        tarefaNarracao = Task {
+            defer { narrando = nil; tarefaNarracao = nil }
+            do {
+                try FileManager.default.createDirectory(at: destino, withIntermediateDirectories: true)
+                var feitas: [FalaPronta] = []
+                for (g, grupo) in grupos.enumerated() {
+                    feitas += try await Narrador.unico.gerar(grupo, pasta: destino, trocas: grupo[0].lingua == "pt" ? trocas : [:], semente: outra ? .random(in: 1...900_000) : 0) { f, etapa in
+                        Task { @MainActor in if self.narrando != nil { self.narrando = ((Double(g) + f) / Double(grupos.count), etapa) } }
+                    }
+                }
+                if Task.isCancelled { throw CancellationError() }
+                guard url == deQuem || projeto.narracoes.contains(where: { ids.contains($0.id) }) else { return }   // abriu outro projeto
+                var avisos: [String] = []
+                feitas.sort { a, b in (ns.firstIndex { $0.id == a.id } ?? 0) < (ns.firstIndex { $0.id == b.id } ?? 0) }
+                mudar { p in
+                    for f in feitas {
+                        guard let n = ns.first(where: { $0.id == f.id }) else { continue }
+                        let base = pasta.standardizedFileURL.path + "/", c = f.arquivo.standardizedFileURL.path
+                        avisos += p.por(f, assinatura: n.assinatura, arquivo: c.hasPrefix(base) ? String(c.dropFirst(base.count)) : c)
+                    }
+                }
+                if linguaVista == nil, ns.contains(where: \.comLegenda) { linguaVista = projeto.legendas.first { $0.lingua.hasPrefix(ns[0].lingua) }?.lingua }
+                if feitas.contains(where: { $0.duvida != nil }) { avisos.append("Ouça: uma frase pode ter saído diferente do texto.") }
+                mensagem = (["\(feitas.count == 1 ? "Narração pronta" : "\(feitas.count) narrações prontas")."] + avisos).joined(separator: " ")
+            } catch {
+                mensagem = Task.isCancelled || error is CancellationError ? "Narração cancelada." : error.localizedDescription
+            }
+        }
+    }
+
+    static let pronunciaPadrao = "IA = iá, MJRoBot = ême jota rôbóti"
+
+    func ouvirNarracao(_ n: Narracao) { irPara(max(0, projeto.comeco(n) - 0.2)); player.play(); conferirReforco() }
+}
+
+/// Texto, voz e botões de uma narração. Aparece no painel da foto, do vídeo, do som gerado ou sozinha.
+struct PainelNarracao: View {
+    @EnvironmentObject var e: Estado
+    let k: Int
+    var sozinha = false
+    @AppStorage("pronuncia") private var pronuncia = Estado.pronunciaPadrao
+    @FocusState private var foco: Bool
+
+    var body: some View {
+        if e.projeto.narracoes.indices.contains(k) { corpo(e.projeto.narracoes[k]) }
+    }
+
+    @ViewBuilder func corpo(_ n: Narracao) -> some View {
+        let voz = Voz.com(n.voz)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Narração").font(sozinha ? .headline : .subheadline.bold())
+            Text(n.clipe == nil ? "Começa em \(relogio(e.projeto.comeco(n)))" : "Acompanha esta imagem ou vídeo.").font(.caption).foregroundStyle(.secondary)
+            TextEditor(text: Binding(get: { n.texto }, set: { v in if v != n.texto { e.editarNarracao(n.id, texto: true) { $0.texto = v } } }))
+                .font(.body).frame(minHeight: 90, maxHeight: 180).focused($foco)
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(foco ? Color.accentColor : .gray.opacity(0.35)))
+                .overlay(alignment: .topLeading) { if n.texto.isEmpty { Text("Escreva aqui o que a voz deve dizer.").foregroundStyle(.tertiary).padding(.leading, 6).allowsHitTesting(false) } }
+            if !n.vazia { Text("cerca de \(max(1, Int(n.estimativa.rounded()))) s de fala. Uma linha nova faz uma pausa maior.").font(.caption).foregroundStyle(.secondary) }
+            Picker("Voz", selection: Binding(get: { n.voz }, set: { v in e.editarNarracao(n.id) { $0.voz = v; if let i = Voz.com(v)?.idiomas, !i.contains($0.lingua) { $0.lingua = i.first ?? "pt" } } })) {
+                ForEach(Voz.todas) { Text($0.nome).tag($0.id) }
+            }
+            Picker("Língua do texto", selection: Binding(get: { n.lingua }, set: { v in e.editarNarracao(n.id) { $0.lingua = v } })) {
+                ForEach(voz?.idiomas ?? ["pt"], id: \.self) { Text(["pt": "Português", "en": "Inglês", "es": "Espanhol"][$0] ?? $0).tag($0) }
+            }
+            Toggle("Pôr também as legendas", isOn: Binding(get: { n.comLegenda }, set: { v in e.editarNarracao(n.id) { $0.comLegenda = v } }))
+            if n.clipe != nil, e.projeto.trilhas.flatMap(\.clipes).contains(where: { $0.id == n.clipe && tipoMidia($0.arquivo) == .imagem }) {
+                Toggle("Se a fala for mais longa, a foto espera", isOn: Binding(get: { n.esticar }, set: { v in e.editarNarracao(n.id) { $0.esticar = v } }))
+            }
+            HStack {
+                if n.falta || n.som == nil {
+                    Button { e.narrar([n.id]) } label: { Label(n.som == nil ? "Gerar voz" : "Gerar de novo", systemImage: "waveform.badge.mic") }
+                        .buttonStyle(.borderedProminent).disabled(n.vazia || e.narrando != nil)
+                } else {
+                    Button { e.ouvirNarracao(n) } label: { Label("Ouvir", systemImage: "play.fill") }
+                    Button("Outra tomada") { e.narrar([n.id], outra: true) }.disabled(e.narrando != nil).help("Grava de novo o mesmo texto; ⌘Z volta à anterior")
+                }
+                Spacer()
+                Button(role: .destructive) { e.apagarNarracao(n.id) } label: { Image(systemName: "trash") }.help("Apagar o texto, a voz e as legendas desta narração").disabled(e.narrando != nil)
+            }
+            if n.som != nil && n.falta { Label("O texto ou a voz mudou. O som ainda é o anterior.", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange) }
+            if let d = n.duvida, !n.falta { Label("Ouça com atenção: \(d)", systemImage: "ear").font(.caption).foregroundStyle(.orange) }
+            if n.lingua == "pt" {
+                DisclosureGroup("Pronúncia") {
+                    TextField(Estado.pronunciaPadrao, text: $pronuncia, axis: .vertical)
+                    Text("Como a voz deve dizer siglas e nomes. A legenda continua com a escrita normal.").font(.caption).foregroundStyle(.secondary)
+                }.font(.callout)
+            }
+        }
+        .onChange(of: e.focarNarracao) { foco = true }
+        .onAppear { if n.texto.isEmpty && e.narracaoRecente { foco = true } }
+    }
+}
+
+/// Na foto ou no vídeo sem narração: o convite para escrever.
+struct ConviteNarracao: View {
+    @EnvironmentObject var e: Estado
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Narração").font(.subheadline.bold())
+            Button { e.novaNarracao() } label: { Label("Escrever narração…", systemImage: "text.bubble") }
+            Text("Escreva o texto; o app cria a voz e as legendas aqui.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// No painel do projeto: todas as narrações, em ordem, e o botão que gera as que faltam.
+struct SecaoNarracoes: View {
+    @EnvironmentObject var e: Estado
+    var body: some View {
+        let ns = e.projeto.narracoes.sorted { e.projeto.comeco($0) < e.projeto.comeco($1) }, faltam = ns.filter(\.falta)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Narração").font(.subheadline.bold())
+            ForEach(ns) { n in
+                Button { e.selecionarNarracao(n) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: n.vazia ? "text.bubble" : n.falta ? "circle" : "checkmark.circle.fill").foregroundStyle(n.falta || n.vazia ? Color.secondary : .green)
+                        Text(relogio(e.projeto.comeco(n))).monospacedDigit().foregroundStyle(.secondary)
+                        Text(n.vazia ? "(sem texto)" : n.texto).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }.font(.caption).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+            HStack {
+                Button { e.novaNarracao() } label: { Label("Nova no cursor", systemImage: "text.bubble") }
+                if !faltam.isEmpty { Button("Gerar as que faltam (\(faltam.count))") { e.narrar(faltam.map(\.id)) }.disabled(e.narrando != nil) }
+            }
+            if ns.isEmpty { Text("Para narrar uma foto, clique nela e depois em Escrever narração.").font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+}
