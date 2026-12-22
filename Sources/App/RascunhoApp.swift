@@ -10,21 +10,27 @@ extension Estado {
         let com = Set(projeto.narracoes.filter { !$0.vazia }.compactMap(\.clipe))
         return imagensDoRoteiro.filter { tipoMidia($0.arquivo) == .imagem && !com.contains($0.id) }
     }
+    /// Rascunhos da IA que ninguém editou nem marcou como revisados (as traduções do texto da pessoa não contam).
+    var rascunhosDaIA: [Clipe] {
+        let r = Set(projeto.narracoes.filter { $0.rascunho == true && $0.traduzido != true }.compactMap(\.clipe))
+        return imagensDoRoteiro.filter { tipoMidia($0.arquivo) == .imagem && r.contains($0.id) }
+    }
     var linguaDoRascunho: String { projeto.narracoes.last { $0.clipe != nil }?.lingua ?? projeto.lingua ?? "pt" }
 
-    /// Escreve o rascunho das imagens dadas. Só preenche as vazias; `outra` troca um rascunho que ainda não foi revisado.
-    func rascunhar(_ clipes: [String], outra: Bool = false, com escolhido: Assistente? = nil) {
+    /// Escreve o rascunho das imagens dadas. Só preenche as vazias; `outra` pede uma versão diferente da que está lá; `refazer` escreve do zero, por cima do que houver.
+    func rascunhar(_ clipes: [String], outra: Bool = false, refazer deNovo: Bool = false, com escolhido: Assistente? = nil) {
         guard tarefaNarracao == nil else { return }
         let alvo = imagensDoRoteiro.enumerated().filter { clipes.contains($0.element.id) && tipoMidia($0.element.arquivo) == .imagem }
         guard !alvo.isEmpty else { return }
         let d = UserDefaults.standard, lingua = linguaDoRascunho
         let tamanho = Rascunho.Tamanho(rawValue: d.string(forKey: "rascunhoTamanho") ?? "") ?? .media
         let orientacao = (d.string(forKey: "rascunhoOrientacao") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let noComeco = Dictionary(projeto.narracoes.compactMap { n in n.clipe.map { ($0, n.texto) } }, uniquingKeysWith: { a, _ in a })
         narrando = (0, "procurando o modelo"); mensagem = nil
         tarefaNarracao = Task {
             defer { narrando = nil; tarefaNarracao = nil }
             var feitos = 0, desfazerDepois = -1
-            func fim(_ s: String) -> String { feitos == 0 ? s : s + (s.isEmpty ? "" : " ") + "\(feitos) rascunho\(feitos > 1 ? "s" : "") da IA. Confira os fatos antes de gerar a voz." }
+            func fim(_ s: String) -> String { feitos == 0 ? s : s + (s.isEmpty ? "" : " ") + "\(feitos) rascunho\(feitos > 1 ? "s" : "") da IA. Confira os fatos antes de gerar a voz. ⌘Z desfaz." }
             do {
                 var modelo = escolhido
                 if modelo == nil {
@@ -39,15 +45,15 @@ extension Estado {
                     @MainActor func texto(_ id: String) -> String? { projeto.narracoes.first { $0.clipe == id && !$0.vazia }?.falado }
                     guard todos.contains(where: { $0.id == c.id }) else { continue }
                     let antes = todos.prefix { $0.id != c.id }.suffix(2).compactMap { texto($0.id) }
-                    let velho = outra ? projeto.narracoes.first { $0.clipe == c.id }?.texto : nil
-                    if !outra, texto(c.id) != nil { continue }
+                    let trocar = outra || deNovo, velho = deNovo ? noComeco[c.id] : outra ? projeto.narracoes.first { $0.clipe == c.id }?.texto : nil
+                    if !trocar, texto(c.id) != nil { continue }
                     let r = try await Rascunho.escrever(imagem: Projeto.url(c.arquivo, pasta: pasta), numero: i + 1, titulos: todos.enumerated().map { $1.nome ?? "\($0 + 1)." }, antes: Array(antes),
-                                                        lingua: lingua, tamanho: tamanho, orientacao: orientacao, evitar: velho, com: modelo)
+                                                        lingua: lingua, tamanho: tamanho, orientacao: orientacao, evitar: outra ? velho : nil, com: modelo)
                     try Task.checkCancellation()
                     guard imagensDoRoteiro.contains(where: { $0.id == c.id }) else { if feitos == 0 && alvo.count == 1 { return }; continue }
                     // a pessoa escreveu neste slide enquanto o modelo pensava: vale o texto dela
                     let agora = projeto.narracoes.first { $0.clipe == c.id }
-                    if outra ? (agora?.texto != velho) : !(agora?.vazia ?? true) { continue }
+                    if trocar ? (agora?.texto != velho) : !(agora?.vazia ?? true) { continue }
                     if desfazer.count != desfazerDepois { comecarArraste() }
                     desfazerDepois = desfazer.count; edicaoTexto = nil
                     arrastar { p in
@@ -131,7 +137,7 @@ struct BotaoRascunho: View {
     @StateObject private var aberto = Guarda<Bool>(false)
     var body: some View {
         let n = e.semTexto.count
-        Button { aberto.v = true } label: { Label(n > 0 ? "Escrever com IA (\(n))…" : "Escrever com IA…", systemImage: "sparkles") }
+        Button { aberto.v = true } label: { Label(n > 0 ? "Escrever com IA (\(n))…" : e.rascunhosDaIA.isEmpty ? "Escrever com IA…" : "Refazer com IA…", systemImage: "sparkles") }
             .fixedSize().disabled(e.narrando != nil).help("Um modelo deste Mac olha cada slide sem texto e escreve um primeiro rascunho da narração")
             .popover(isPresented: $aberto.v, arrowEdge: .bottom) { OpcoesRascunho(fechar: { aberto.v = false }).environmentObject(e) }
     }
@@ -142,15 +148,18 @@ struct OpcoesRascunho: View {
     let fechar: () -> Void
     @StateObject private var modelos = Guarda<[Assistente]?>(nil)
     @AppStorage("rascunhoModelo") private var escolhido = ""
+    @StateObject private var quais = Guarda<Int>(0)      // 0 vazios, 1 rascunhos da IA, 2 todos
     @AppStorage("rascunhoTamanho") private var tamanho = Rascunho.Tamanho.media.rawValue
     @AppStorage("rascunhoOrientacao") private var orientacao = ""
     var modelo: Assistente? { modelos.v?.first { $0.id == escolhido } ?? modelos.v?.first }
 
     var body: some View {
-        let vazios = e.semTexto
+        let vazios = e.semTexto, crus = e.rascunhosDaIA, imagens = e.imagensDoRoteiro.filter { tipoMidia($0.arquivo) == .imagem }
+        let alvo = quais.v == 0 ? vazios : quais.v == 1 ? imagens.filter { i in vazios.contains { $0.id == i.id } || crus.contains { $0.id == i.id } } : imagens
+        let meus = imagens.count - vazios.count - crus.count
         VStack(alignment: .leading, spacing: 12) {
             Text("Escrever a narração com IA").font(.headline)
-            Text("O modelo olha a imagem de cada slide sem texto e escreve um primeiro rascunho, na língua que você escolher. O que já tem texto não muda. Nada sai para a internet.")
+            Text("O modelo olha a imagem de cada slide sem texto e escreve um primeiro rascunho, na língua que você escolher. Nada sai para a internet.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let ms = modelos.v {
                 if ms.isEmpty { Label("Nenhum modelo que leia imagens está respondendo. Abra o Splash ou o Ollama.", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange) }
@@ -163,15 +172,22 @@ struct OpcoesRascunho: View {
                 Text("Orientação para o modelo (opcional)")
                 TextField("Ex.: alunos do 1º ano de engenharia, tom leve, explicar as siglas", text: $orientacao, axis: .vertical).lineLimit(2...5)
             }
+            Picker("Quais", selection: $quais.v) {
+                Text("Só os sem texto (\(vazios.count))").tag(0)
+                if !crus.isEmpty { Text("Refazer os rascunhos da IA (\(crus.count))" + (vazios.isEmpty ? "" : " e os sem texto")).tag(1) }
+                if meus > 0 { Text("Refazer todos (\(imagens.count))").tag(2) }
+            }
+            if quais.v == 2 { Label("Troca também \(meus) texto\(meus > 1 ? "s" : "") que você escreveu, editou ou revisou. ⌘Z desfaz.", systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
+            else if quais.v == 1 { Text("O que você escreveu, editou ou marcou como revisado não muda.").font(.caption).foregroundStyle(.secondary) }
             HStack {
                 Spacer()
                 Button("Cancelar", action: fechar).keyboardShortcut(.cancelAction)
-                Button(vazios.isEmpty ? "Todos já têm texto" : "Escrever \(vazios.count) rascunho\(vazios.count > 1 ? "s" : "")") { let m = modelo; fechar(); e.rascunhar(vazios.map(\.id), com: m) }
-                    .buttonStyle(.borderedProminent).disabled(vazios.isEmpty || modelo == nil || e.narrando != nil)
+                Button(alvo.isEmpty ? "Todos já têm texto" : "\(quais.v == 0 ? "Escrever" : "Refazer") \(alvo.count) rascunho\(alvo.count > 1 ? "s" : "")") { let m = modelo, q = quais.v, ids = alvo.map(\.id); fechar(); e.rascunhar(ids, refazer: q > 0, com: m) }
+                    .buttonStyle(.borderedProminent).disabled(alvo.isEmpty || modelo == nil || e.narrando != nil)
             }
         }
         .padding(16).frame(width: 420)
-        .onAppear { Task { modelos.v = await Assistente.disponiveis().filter(\.visao) } }
+        .onAppear { quais.v = e.semTexto.isEmpty && !e.rascunhosDaIA.isEmpty ? 1 : 0; Task { modelos.v = await Assistente.disponiveis().filter(\.visao) } }
     }
 }
 

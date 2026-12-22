@@ -49,6 +49,25 @@ import SwiftUI
     diz("editar tira a marca", !r(v[5].id)); e.desfazerUltima(); diz("desfazer devolve a marca", r(v[5].id))
     let n = e.projeto.narracoes.count; e.rascunhar(v.map(\.id)); await e.tarefaNarracao?.value
     diz("de novo não troca nada", e.projeto.narracoes.count == n && t(v[1].id) == "Texto meu.")
+    // não gostou: muda a orientação e refaz os rascunhos; depois tudo
+    let ruim = e.projeto, meus = [v[1].id, v[4].id].map(t), crus = e.rascunhosDaIA.map(\.id)
+    if let f = ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"] {
+        let h = NSHostingView(rootView: OpcoesRascunho(fechar: {}).environmentObject(e).background(Color(nsColor: .windowBackgroundColor)))
+        h.frame = NSRect(x: 0, y: 0, width: 420, height: 440)
+        let w = NSWindow(contentRect: h.frame, styleMask: [.titled], backing: .buffered, defer: false); w.isReleasedWhenClosed = false; w.contentView = h; w.orderFront(nil)
+        try? await Task.sleep(for: .seconds(1.5))
+        if let rep = h.bitmapImageRepForCachingDisplay(in: h.bounds) { h.cacheDisplay(in: h.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: f + ".refazer.png")) }
+        if let c = e.janelaRoteiro?.contentView, let rep = c.bitmapImageRepForCachingDisplay(in: c.bounds) { c.cacheDisplay(in: c.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: f + ".rot.png")) }
+        w.close()
+    }
+    d.set("curta", forKey: "rascunhoTamanho")
+    let parte = Array(crus.prefix(12)), pal0 = parte.map { t($0).count }.reduce(0, +)
+    e.rascunhar(parte, refazer: true); await e.tarefaNarracao?.value
+    diz("refazer os rascunhos", parte.allSatisfy { i in t(i) != ruim.narracoes.first { $0.clipe == i }?.texto && r(i) } && [v[1].id, v[4].id].map(t) == meus, "\(pal0) → \(parte.map { t($0).count }.reduce(0, +)) letras (pedi mais curto)")
+    diz("os outros ficam", crus.dropFirst(12).allSatisfy { i in t(i) == ruim.narracoes.first { $0.clipe == i }?.texto })
+    e.desfazerUltima(); diz("um desfazer para o refazer", e.projeto == ruim)
+    e.rascunhar([v[1].id, v[2].id], refazer: true); await e.tarefaNarracao?.value
+    diz("refazer também o meu, se pedido", t(v[1].id) != "Texto meu." && r(v[1].id)); e.desfazerUltima(); diz("e desfazer", e.projeto == ruim)
     let j = try? JSONDecoder().decode(Projeto.self, from: JSONEncoder().encode(e.projeto)); diz("salva e lê a marca", j == e.projeto)
     e.mudar { $0.narracoes.removeAll { $0.clipe == v[3].id || $0.clipe == v[6].id } }
     e.rascunhar([v[3].id, v[6].id]); try? await Task.sleep(for: .milliseconds(200)); e.tarefaNarracao?.cancel(); await e.tarefaNarracao?.value

@@ -105,6 +105,10 @@ struct Roteiro: View {
                 Picker("Qualidade", selection: $tomadas) { Text("Melhor (3 tomadas)").tag(3); Text("Rascunho (1 tomada)").tag(1) }.fixedSize()
                     .help("Com 3 tomadas, o app grava cada frase três vezes e fica com a melhor")
                 BotaoRascunho()
+                HStack(spacing: 4) {
+                    Button { e.desfazerUltima() } label: { Image(systemName: "arrow.uturn.backward") }.help("Desfazer (⌘Z). O que a IA escreveu de uma vez se desfaz de uma vez").disabled(!e.podeDesfazer || e.narrando != nil)
+                    Button { e.refazerUltima() } label: { Image(systemName: "arrow.uturn.forward") }.help("Refazer (⇧⌘Z)").disabled(!e.podeRefazer || e.narrando != nil)
+                }
                 Spacer()
                 if !faltam.isEmpty {
                     Button("Marcar todos") { e.semNarrar.subtract(faltam.map(\.id)) }.fixedSize().disabled(fila.count == faltam.count)
