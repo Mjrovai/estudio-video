@@ -37,12 +37,13 @@ struct Inspetor: View {
             linha("Duração", valor(c.duracao) { v in e.mudar { $0.trilhas[i].clipes[j].duracao = max(0.05, v) } })
             if tipoMidia(c.arquivo) != .imagem { linha("Do arquivo, a partir de", valor(c.de) { v in e.mudar { $0.trilhas[i].clipes[j].de = max(0, v) } }) }
         }
-        if tr.tipo == .video && tipoMidia(c.arquivo) == .imagem {
+        if tr.tipo == .video {
             Divider()
-            PainelFoto(i: i, j: j)
+            PainelPip(i: i, j: j)
+            if tipoMidia(c.arquivo) == .imagem && c.pip == nil { PainelFoto(i: i, j: j) }
         }
         Divider()
-        Text(tr.tipo == .video ? "Entrada e saída pelo preto" : "Volume").font(.subheadline.bold())
+        Text(tr.tipo == .video ? (c.pip == nil ? "Entrada e saída pelo preto" : "Entrada e saída suaves") : "Volume").font(.subheadline.bold())
         if tr.tipo == .audio || (!tr.muda && tipoMidia(c.arquivo) != .imagem) {
             controleDB("Volume do clipe", c.volumeDB) { v in e.arrastar { $0.trilhas[i].clipes[j].volumeDB = v } }
         }

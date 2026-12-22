@@ -83,15 +83,17 @@ struct PainelFoto: View {
             ForEach(Movimento.Tipo.allCases, id: \.self) { Text($0.nome).tag(Movimento.Tipo?.some($0)) }
         }
         if let m = c.movimento {
-            // no "do meu jeito" a linha fica, desativada: se sumisse, o painel pularia no meio do arraste do quadro
-            HStack {
-                Text("Quanto").foregroundStyle(.secondary)
-                Slider(value: Binding(get: { m.intensidade }, set: { v in e.arrastar { $0.trilhas[i].clipes[j].movimento?.intensidade = v } }), in: 0.05...0.6) { ed in
-                    if ed { e.comecarArraste() } else { e.terminarArraste() }
-                }
-                Text(m.tipo == .livre ? "–" : "\(Int((m.intensidade * 100).rounded()))%").font(.system(.caption, design: .monospaced)).frame(width: 36, alignment: .trailing)
-            }.disabled(m.tipo == .livre)
             QuadrosDaFoto(i: i, j: j, url: e.projeto.url(de: c, pasta: e.pasta)).id(c.id)
+            // depois dos quadros: assim, ao sumir no "do meu jeito", não desloca o quadro que está sendo arrastado
+            if m.tipo != .livre {
+                HStack {
+                    Text("Quanto se move").foregroundStyle(.secondary)
+                    Slider(value: Binding(get: { m.intensidade }, set: { v in e.arrastar { $0.trilhas[i].clipes[j].movimento?.intensidade = v } }), in: 0.05...0.6) { ed in
+                        if ed { e.comecarArraste() } else { e.terminarArraste() }
+                    }
+                    Text("\(Int((m.intensidade * 100).rounded()))%").font(.system(.caption, design: .monospaced)).frame(width: 36, alignment: .trailing)
+                }.help("A força do movimento: quanto a foto se aproxima, se afasta ou desliza")
+            }
             HStack(alignment: .top) {
                 Text("Verde: onde começa. Laranja: onde termina. Arraste um quadro para mudar o lugar; puxe o canto para mudar o tamanho.").font(.caption).foregroundStyle(.secondary)
                 Spacer()

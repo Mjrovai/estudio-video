@@ -39,6 +39,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
             }
         }
+        // ESTUDIO_PIP=1: vídeo pequeno num canto
+        if amb["ESTUDIO_PIP"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarPip(estado, w) } }
         // ESTUDIO_MOVE=1: movimento das fotos, com o projeto de três imagens
         if amb["ESTUDIO_MOVE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarMovimento(estado, w) } }
         // ESTUDIO_TITULO=1: cria os três modelos, edita, arrasta na tela com o mouse, desfaz e confere
@@ -225,6 +227,7 @@ struct EstudioApp: App {
                 Menu("Novo título") { MenuTitulos().environmentObject(estado) }
                 MenuEspaco(e: estado)
                 MenuMovimento(e: estado)
+                Button("Pequeno num canto (PIP)") { estado.porPip(true) }
                 Divider()
                 Button("Gerar legendas da fala…") { estado.folhaFala = true }.disabled(estado.transcrevendo != nil)
                 Button("Traduzir legendas…") { estado.folhaTraducao = true }.disabled(estado.projeto.legendas.isEmpty || estado.traduzindo != nil)

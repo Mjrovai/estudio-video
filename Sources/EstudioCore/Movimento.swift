@@ -82,7 +82,7 @@ public struct FotoNaTela: Sendable {
 
 extension Clipe {
     /// Foto que se move ou preenche a tela: usa a foto inteira, sem barras pretas prontas.
-    public var fotoSolta: Bool { tipoMidia(arquivo) == .imagem && (preencher || movimento != nil) }
+    public var fotoSolta: Bool { tipoMidia(arquivo) == .imagem && pip == nil && (preencher || movimento != nil) }
 
     /// Divide o clipe a `corte` segundos do seu começo. O movimento continua de um pedaço para o outro.
     public func dividido(em corte: Double, foto: CGSize?, tela: CGSize) -> (Clipe, Clipe) {

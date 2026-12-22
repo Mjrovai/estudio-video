@@ -175,3 +175,7 @@ Lista `titulos` no projeto.json, numa trilha própria. Três modelos: abertura, 
 ## Movimento nas fotos (22/12/2026)
 
 Cada foto pode aparecer inteira ou preencher a tela, e se mover devagar: aproximar, afastar, deslizar (4 direções) ou "do meu jeito", com quadros de início e fim arrastáveis no painel. `Movimento.swift` faz as contas para o preview, a exportação e o painel. A foto é preparada no tamanho do momento mais próximo (até 4096 px). Dividir um clipe continua o movimento no pedaço seguinte.
+
+## Pequeno num canto, PIP (22/12/2026)
+
+Um vídeo ou foto pode ficar pequeno por cima do resto: lugar, tamanho, forma (reta, redonda, círculo) e borda. O clipe coberto por outro vai sozinho para uma trilha por cima. Projetos com PIP usam o compositor próprio (`Pip.swift`, Core Image); os demais seguem no montador do sistema. Com isto a etapa 2 está completa.

@@ -87,6 +87,11 @@ struct MenuEspaco: View {
     }
 }
 
+func corHex(_ c: Color) -> String? {
+    guard let n = NSColor(c).usingColorSpace(.deviceRGB) else { return nil }
+    return String(format: "#%02X%02X%02X", Int((n.redComponent * 255).rounded()), Int((n.greenComponent * 255).rounded()), Int((n.blueComponent * 255).rounded()))
+}
+
 /// Cores prontas, com um clique, e o seletor do macOS para as outras.
 struct EscolhaCor: View {
     let nome: String
@@ -291,8 +296,7 @@ struct PainelTitulo: View {
     func cor(_ k: WritableKeyPath<Titulo, String>) -> Binding<Color> {
         let t = e.projeto.titulos[i]
         return Binding(get: { Color(cgColor: DesenhoTitulo.cor(t[keyPath: k])) }, set: { c in
-            guard let n = NSColor(c).usingColorSpace(.deviceRGB) else { return }
-            let h = String(format: "#%02X%02X%02X", Int((n.redComponent * 255).rounded()), Int((n.greenComponent * 255).rounded()), Int((n.blueComponent * 255).rounded()))
+            guard let h = corHex(c) else { return }
             if h != t[keyPath: k] { e.mudarTitulo(t.id, juntar: true) { $0[keyPath: k] = h } }
         })
     }

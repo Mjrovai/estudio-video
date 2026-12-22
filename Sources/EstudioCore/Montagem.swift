@@ -51,9 +51,17 @@ public enum Montador {
         var ativos: [URL: AVURLAsset] = [:]
         func ativo(_ c: Clipe) async throws -> AVURLAsset {
             var u = p.url(de: c, pasta: pasta)
-            if !c.fotoSolta, let a = ativos[u] { return a }
+            if !c.fotoSolta, c.pip == nil || tipoMidia(c.arquivo) != .imagem, let a = ativos[u] { return a }
             guard FileManager.default.fileExists(atPath: u.path) else { throw ErroMontagem.arquivoFaltando(c.arquivo) }
             let chave = u
+            // foto pequena: preparada inteira, sem barras pretas, perto do tamanho em que aparece
+            if let pip = c.pip, tipoMidia(c.arquivo) == .imagem, let s = Imagens.tamanho(u) {
+                let h = Double(p.formato.altura) * min(1, (pip.tamanho * 4).rounded(.up) / 4), k = min(1, 4096 / (h * s.width / s.height))
+                u = try await Imagens.video(de: u, largura: max(2, Int(h * k * s.width / s.height / 2) * 2), altura: max(2, Int(h * k / 2) * 2))
+                if let a = ativos[u] { return a }
+                let a = AVURLAsset(url: u, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+                ativos[u] = a; return a
+            }
             if let f = foto(c, u) {
                 let (w, h) = Imagens.tamanhoSolta(f, c.movimento)
                 u = try await Imagens.video(de: u, largura: w, altura: h)
@@ -128,6 +136,7 @@ public enum Montador {
             v.frameDuration = CMTime(value: 1, timescale: CMTimeScale(p.formato.fps))
             v.instructions = instrucoes(naImagem, ocultas: Set(p.trilhas.enumerated().filter { $0.element.tipo == .video && $0.element.muda }.map(\.offset)),
                                         render: render, duracao: dur)
+            if v.instructions.contains(where: { $0 is InstrucaoComposta }) { v.customVideoCompositorClass = Compositor.self }
             vc = v
         }
         let mix = AVMutableAudioMix(); mix.inputParameters = parametros
@@ -184,6 +193,22 @@ public enum Montador {
             .concatenating(CGAffineTransform(translationX: dx, y: dy))
     }
 
+    /// Onde o clipe fica na tela nos instantes a e b; no PIP, também o quadro que ele ocupa.
+    static func lugares(_ r: ClipeNaRaia, _ render: CGSize, _ a: Double, _ b: Double) -> (CGAffineTransform, CGAffineTransform, CGRect?) {
+        if let pip = r.clipe.pip {
+            let caixa = CGRect(origin: .zero, size: r.tamanho).applying(r.transformacao), w = abs(caixa.width), h = abs(caixa.height)
+            let q = pip.quadro(midia: CGSize(width: w, height: h), tela: render), s = max(q.width / max(1, w), q.height / max(1, h))
+            let t = r.transformacao.concatenating(CGAffineTransform(translationX: -caixa.minX, y: -caixa.minY)).concatenating(CGAffineTransform(scaleX: s, y: s))
+                .concatenating(CGAffineTransform(translationX: q.midX - w * s / 2, y: q.midY - h * s / 2))
+            return (t, t, q)
+        }
+        if let f = r.foto {
+            let (q0, q1) = f.pontas(r.clipe.movimento), d = max(0.001, r.clipe.duracao)
+            return (f.transformacao(f.entre(q0, q1, (a - r.clipe.inicio) / d), fonte: r.tamanho), f.transformacao(f.entre(q0, q1, (b - r.clipe.inicio) / d), fonte: r.tamanho), nil)
+        }
+        let t = encaixe(r, render); return (t, t, nil)
+    }
+
     /// Uma instrução por trecho entre dois pontos de mudança (início, fim, fusões e fades de cada clipe).
     static func instrucoes(_ clipes: [ClipeNaRaia], ocultas: Set<Int>, render: CGSize, duracao: Double) -> [AVVideoCompositionInstructionProtocol] {
         var pontos = Set<Double>([0, duracao])
@@ -194,29 +219,34 @@ public enum Montador {
         let ps = pontos.sorted()
         var lista: [AVVideoCompositionInstructionProtocol] = []
         var cursor = CMTime.zero
+        let comPip = clipes.contains { $0.clipe.pip != nil }
         for i in 0..<(ps.count - 1) {
             let a = ps[i], b = ps[i + 1]
             let fimT = i == ps.count - 2 ? tempo(duracao) : tempo(b)
             guard fimT > cursor else { continue }
+            let trecho = CMTimeRange(start: cursor, end: fimT)
             let ins = AVMutableVideoCompositionInstruction()
-            ins.timeRange = CMTimeRange(start: cursor, end: fimT)
+            ins.timeRange = trecho
             ins.backgroundColor = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
             let meio = (a + b) / 2
             let ativos = clipes.filter { !ocultas.contains($0.ordem) && $0.clipe.inicio <= meio && $0.clipe.fim > meio }
                 // por cima: trilha mais alta na lista; dentro da trilha, o clipe que começa depois (o que entra na fusão)
                 .sorted { $0.ordem != $1.ordem ? $0.ordem < $1.ordem : $0.clipe.inicio > $1.clipe.inicio }
             var vistas = Set<CMPersistentTrackID>()
-            ins.layerInstructions = ativos.compactMap { r in
-                guard !vistas.contains(r.faixa.trackID) else { return nil }
-                vistas.insert(r.faixa.trackID)
+            let visiveis = ativos.filter { vistas.insert($0.faixa.trackID).inserted }
+            // com um PIP em qualquer ponto, o projeto inteiro passa pelo compositor próprio (o sistema não mistura os dois)
+            if comPip {
+                lista.append(InstrucaoComposta(trecho, visiveis.map { r in
+                    let (ta, tb, quadro) = lugares(r, render, a, b)
+                    return CamadaVideo(faixa: r.faixa.trackID, ta: ta, tb: tb, oa: opacidade(r, a), ob: opacidade(r, b), pip: quadro.map { (r.clipe.pip!, $0) })
+                }))
+                cursor = fimT; continue
+            }
+            ins.layerInstructions = visiveis.map { r in
                 let li = AVMutableVideoCompositionLayerInstruction(assetTrack: r.faixa)
-                if let f = r.foto {
-                    let (q0, q1) = f.pontas(r.clipe.movimento), d = max(0.001, r.clipe.duracao)
-                    let ta = f.transformacao(f.entre(q0, q1, (a - r.clipe.inicio) / d), fonte: r.tamanho)
-                    let tb = f.transformacao(f.entre(q0, q1, (b - r.clipe.inicio) / d), fonte: r.tamanho)
-                    if ta == tb { li.setTransform(ta, at: ins.timeRange.start) }
-                    else { li.setTransformRamp(fromStart: ta, toEnd: tb, timeRange: ins.timeRange) }
-                } else { li.setTransform(encaixe(r, render), at: ins.timeRange.start) }
+                let (ta, tb, _) = lugares(r, render, a, b)
+                if ta == tb { li.setTransform(ta, at: ins.timeRange.start) }
+                else { li.setTransformRamp(fromStart: ta, toEnd: tb, timeRange: ins.timeRange) }
                 let oa = opacidade(r, a), ob = opacidade(r, b)
                 if abs(oa - ob) > 0.001 { li.setOpacityRamp(fromStartOpacity: oa, toEndOpacity: ob, timeRange: ins.timeRange) }
                 else { li.setOpacity(oa, at: ins.timeRange.start) }

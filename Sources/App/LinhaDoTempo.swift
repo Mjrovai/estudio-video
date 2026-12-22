@@ -317,7 +317,7 @@ struct ClipeVista: View {
             }
             Fades(clipe: clipe, zoom: e.zoom).allowsHitTesting(false)
             if w > 24 {
-                (clipe.movimento == nil ? Text(clipe.rotulo) : Text(Image(systemName: "plus.magnifyingglass")) + Text(" \(clipe.rotulo)")).font(.system(size: 10, weight: .medium)).foregroundStyle(.white)
+                (clipe.pip == nil && clipe.movimento == nil ? Text(clipe.rotulo) : Text(Image(systemName: clipe.pip != nil ? "pip" : "plus.magnifyingglass")) + Text(" \(clipe.rotulo)")).font(.system(size: 10, weight: .medium)).foregroundStyle(.white)
                     .lineLimit(1).padding(.horizontal, 4).padding(.top, 2)
             }
             RoundedRectangle(cornerRadius: 4).strokeBorder(selecionado ? Color.yellow : Color.black.opacity(0.35), lineWidth: selecionado ? 2 : 1)
@@ -466,6 +466,7 @@ struct MenuClipe: View {
         Button("Marcador no cursor") { e.marcarNoCursor() }.keyboardShortcut("m", modifiers: [])
         Divider()
         if trilha.tipo == .video {
+            Button(clipe.pip == nil ? "Pequeno num canto (PIP)" : "Tela cheia") { sel(); e.porPip(clipe.pip == nil) }
             if tipoMidia(clipe.arquivo) == .imagem { MenuMovimento(e: e, antes: { if !e.selecoes.contains(clipe.id) { sel() } }) }
             Button("Fusão com o clipe anterior") { sel(); e.fusaoComAnterior(0.5) }.keyboardShortcut("t")
         }
