@@ -1,7 +1,9 @@
 import CoreGraphics
+import CoreText
 import CryptoKit
 import Foundation
 import ImageIO
+import NaturalLanguage
 
 /// As partes de um slide: blocos (caixa + ícone + texto) e setas entre eles, lidos do PowerPoint.
 public struct FolhaSlide: Decodable, Sendable {
@@ -11,6 +13,7 @@ public struct FolhaSlide: Decodable, Sendable {
     }
     public struct Seta: Decodable, Sendable { public var id: Int, de: Int?, para: Int?, seta: Bool, pontos: [[Double]] }
     public var id: Int, oculto: Bool, blocos: [Bloco], setas: [Seta]
+    public var temFiguras: Bool { blocos.contains { $0.texto.isEmpty } }
 }
 
 /// Prepara as animações de um slide: descobre as partes, o que há por trás delas e em que palavra cada uma entra.
@@ -24,23 +27,28 @@ public enum Animador {
     // MARK: Sugestão
 
     /// Em que palavra da narração se começa a falar de cada bloco. Os que a fala não menciona ficam de fora.
-    static func mencoes(_ blocos: [String], _ texto: String, com a: Assistente?) async throws -> [Int: Int] {
+    static func mencoes(_ blocos: [String], _ texto: String, com a: Assistente?, imagem: Data? = nil) async throws -> (onde: [Int: Int], nomes: [Int: String]) {
         let ps = Projeto.palavras(texto)
-        guard !ps.isEmpty else { return [:] }
-        guard let a else { return porPalavras(blocos, ps) }
+        guard !ps.isEmpty else { return ([:], [:]) }
+        guard let a else { return (porPalavras(blocos, ps), [:]) }
+        let lingua = NLLanguageRecognizer.dominantLanguage(for: texto).flatMap { Locale(identifier: "en").localizedString(forLanguageCode: $0.rawValue) } ?? "Portuguese"
         let sistema = """
         You time the animation of a slide to its narration. You get the numbered blocks of the slide and the narration. They may be in different languages: match by meaning.
         For each block, copy the exact 2 to 5 consecutive words of the narration where the speaker STARTS talking about that block. Copy them letter by letter from the narration; never translate them.
         A block may be named in passing first and explained later: choose the place where it is explained. The blocks of one side of a comparison belong to the part of the narration about that side.
         If the narration does not talk about a block, use null. Two blocks may only share the same words if they are mentioned together.
-        Answer only with a JSON object like {"1": "words from the narration", "2": null}.
+        \(imagem == nil ? "" : "The image is the slide, with a numbered red box around each block. Look at what each picture shows (a photo, a microphone, a chart, a word cloud…) and match it to what the speaker says. A picture the narration never describes gets null; do not guess to fill the list.")
+        "name" is what the block shows, in 1 to 4 words, written in \(lingua).
+        Answer only with a JSON object like {"1": {"name": "microphone", "words": "words from the narration"}, "2": {"name": "chart", "words": null}}.
         """
         let lista = blocos.enumerated().map { "\($0 + 1). \($1.isEmpty ? "(picture)" : String($1.prefix(220)))" }.joined(separator: "\n")
-        let r = try await a.perguntar(sistema, "BLOCKS\n\(lista)\n\nNARRATION\n\(ps.joined(separator: " "))", temperatura: 0)
-        guard let i = r.firstIndex(of: "{"), let f = r.lastIndex(of: "}"), i < f, let j = try? JSONSerialization.jsonObject(with: Data(r[i...f].utf8)) as? [String: Any] else { return porPalavras(blocos, ps) }
-        let ks = ps.map(Projeto.chave); var m: [Int: Int] = [:]
+        let r = try await a.perguntar(sistema, "BLOCKS\n\(lista)\n\nNARRATION\n\(ps.joined(separator: " "))", imagem: imagem, temperatura: 0)
+        guard let i = r.firstIndex(of: "{"), let f = r.lastIndex(of: "}"), i < f, let j = try? JSONSerialization.jsonObject(with: Data(r[i...f].utf8)) as? [String: Any] else { return (porPalavras(blocos, ps), [:]) }
+        let ks = ps.map(Projeto.chave); var m: [Int: Int] = [:], nomes: [Int: String] = [:]
         for (k, v) in j {
-            guard let b = Int(k), blocos.indices.contains(b - 1), let s = v as? String else { continue }
+            guard let b = Int(k), blocos.indices.contains(b - 1) else { continue }
+            if let n = (v as? [String: Any])?["name"] as? String, !n.isEmpty, !n.hasPrefix("(") { nomes[b - 1] = String(n.prefix(1).uppercased() + n.dropFirst().prefix(39)) }
+            guard let s = (v as? String) ?? (v as? [String: Any])?["words"] as? String else { continue }
             let q = Projeto.palavras(s).map(Projeto.chave)
             // as mesmas palavras; se o modelo trocou alguma, o trecho mais parecido
             var onde = 0, n = 0
@@ -53,7 +61,7 @@ public enum Animador {
             let q = Set(Projeto.palavras(blocos[b]).map { String(Projeto.chave($0).prefix(6)) }.filter { $0.count > 2 })
             if let l = pelas[b], Set(raiz[w..<min(raiz.count, w + 12)]).isDisjoint(with: q) { m[b] = l }
         }
-        return m
+        return (m, nomes)
     }
 
     /// Sem modelo: o ponto da fala com mais palavras do bloco.
@@ -68,10 +76,12 @@ public enum Animador {
     }
 
     /// Os passos sugeridos para um slide, na ordem da fala (ou de leitura, se não há narração).
-    public static func sugerir(_ f: FolhaSlide, texto: String, com a: Assistente?) async throws -> [PassoAnimado] {
+    public static func sugerir(_ f: FolhaSlide, texto: String, imagem: URL? = nil, com a: Assistente?) async throws -> [PassoAnimado] {
         let ps = Projeto.palavras(texto), bs = f.blocos
         guard !bs.isEmpty else { return [] }
-        var m = try await mencoes(bs.map(\.texto), texto, com: a)
+        // figuras não têm texto: o modelo precisa vê-las
+        let ver = a?.visao == true && !ps.isEmpty && f.temFiguras ? imagem.flatMap { numerada($0, bs) } : nil
+        var (m, nomes) = try await mencoes(bs.map(\.texto), texto, com: a, imagem: ver)
         if ps.isEmpty { for b in bs.indices { m[b] = b } }
         else {
             guard !m.isEmpty else { return [] }
@@ -100,7 +110,7 @@ public enum Animador {
         let pontos = bs.filter { $0.ponto != nil }.count
         for b in ordem {
             var p = PassoAnimado(area: bs[b].area)
-            p.nome = String((bs[b].texto.isEmpty ? (bs[b].tipo == "imagem" ? "Imagem" : "Desenho") : bs[b].texto).prefix(80)); p.formas = bs[b].ids
+            p.nome = String((bs[b].texto.isEmpty ? nomes[b] ?? (bs[b].tipo == "imagem" ? "Imagem" : "Desenho") : bs[b].texto).prefix(80)); p.formas = bs[b].ids
             if !ps.isEmpty { Projeto.prender(&p, m[b]!, ps) }
             // o que entra junto com outro, sem ser citado, não rouba o destaque
             if let u = r.last, u.palavra == p.palavra, !ps.isEmpty { p.destaque = false }
@@ -120,6 +130,26 @@ public enum Animador {
             if let i, i < j { r[j].bolinha = true; r[j].alvo = z; r[j].caminho = [a, z]; if r[i].alvo == nil { r[i].alvo = a; r[i].bolinha = true } }
         }
         return r
+    }
+
+    /// O slide com um número em cada bloco, para o modelo ver do que se trata.
+    static func numerada(_ u: URL, _ bs: [FolhaSlide.Bloco]) -> Data? {
+        guard let s = CGImageSourceCreateWithURL(u as CFURL, nil), let i = Imagens.ler(s) else { return nil }
+        let w = 1280, h = Int(1280.0 * Double(i.height) / Double(i.width)), t = Tela(w, h), c = t.c, H = Double(h), W = Double(w)
+        c.draw(i, in: CGRect(x: 0, y: 0, width: w, height: h))
+        for (k, b) in bs.enumerated() {
+            let r = CGRect(x: b.x * W, y: H - (b.y + b.h) * H, width: b.w * W, height: b.h * H)
+            c.setStrokeColor(CGColor(srgbRed: 0.9, green: 0, blue: 0, alpha: 1)); c.setLineWidth(3); c.stroke(r)
+            let n = CTLineCreateWithAttributedString(NSAttributedString(string: "\(k + 1)", attributes: [.init(kCTFontAttributeName as String): CTFontCreateWithName("Helvetica-Bold" as CFString, 24, nil), .init(kCTForegroundColorAttributeName as String): CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)]))
+            let q = CGRect(x: min(max(0, r.minX), W - 36), y: min(max(0, r.maxY - 30), H - 30), width: k > 8 ? 36 : 26, height: 30)
+            c.setFillColor(CGColor(srgbRed: 0.9, green: 0, blue: 0, alpha: 1)); c.fill(q)
+            c.textPosition = CGPoint(x: q.minX + 5, y: q.minY + 6); CTLineDraw(n, c)
+        }
+        guard let m = c.makeImage() else { return nil }
+        let d = NSMutableData()
+        guard let o = CGImageDestinationCreateWithData(d, "public.jpeg" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(o, m, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        return CGImageDestinationFinalize(o) ? d as Data : nil
     }
 
     // MARK: O que há por trás de cada bloco

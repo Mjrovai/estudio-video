@@ -63,7 +63,8 @@ extension Estado {
                     for (k, c) in parte.enumerated() {
                         if narrando != nil { narrando = (Double(i + k) / Double(alvo.count), um ? "combinando com a fala" : "slide \(i + k + 1) de \(alvo.count)") }
                         guard let c = clipe(c.id), let f = folha(c, fs) else { outros += 1; continue }
-                        let ps = try await Animador.sugerir(f, texto: projeto.narracao(doClipe: c)?.texto ?? "", com: modelo)
+                        let olha = f.temFiguras && modelo?.visao == false ? modelos.first(where: \.visao) ?? modelo : modelo
+                        let ps = try await Animador.sugerir(f, texto: projeto.narracao(doClipe: c)?.texto ?? "", imagem: projeto.url(de: c, pasta: pasta), com: olha)
                         try Task.checkCancellation()
                         if ps.isEmpty { vazios += 1; continue }
                         pedidos.append(pedido(c, f.id, ps))
@@ -262,7 +263,7 @@ struct EditorAnimacao: View {
                     }
                     if ps.isEmpty { Text("Sem narração: as partes entram uma depois da outra ao longo do slide. Dá para escolher o segundo de cada uma.").font(.caption).foregroundStyle(.secondary) }
                     else {
-                        Text(p == nil ? "Fala" : "Clique na palavra em que “\(p!.nome.prefix(30))” deve entrar").font(.subheadline.bold()).foregroundStyle(p == nil ? Color.primary : cor(c))
+                        Text(p == nil ? "Fala — para mudar a hora ou a ordem, escolha uma parte e clique na palavra em que ela deve entrar" : "Clique na palavra em que “\(p!.nome.prefix(30))” deve entrar").font(.subheadline.bold()).foregroundStyle(p == nil ? Color.primary : cor(c))
                         ScrollView {
                             let marcas = Dictionary(grouping: passos.filter { $0.segundo == nil }.compactMap { q in Projeto.achar(q, ps).map { ($0.palavra, q.id) } }, by: { $0.0 })
                             Fluxo(espaco: 3) {

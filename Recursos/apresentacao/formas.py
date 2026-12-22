@@ -160,7 +160,7 @@ def blocos(fs, modelo):
             grupos.append({"f": [], "pai": None}); junta(i, len(grupos) - 1)
     # soltos empilhados na mesma coluna (ponto, ano e texto de uma linha do tempo) andam juntos
     def cheio(q):
-        return any(cartao(i) and livres[i]["cheia"] for i in grupos[q]["f"])
+        return any(cartao(i) for i in grupos[q]["f"])      # caixa cheia ou figura grande: cada uma entra sozinha
 
     def tem_texto(q):
         return any(livres[i]["texto"] for i in grupos[q]["f"])
