@@ -543,6 +543,8 @@ final class Estado: ObservableObject {
         let base = url == nil ? projeto.nome : (url!.deletingLastPathComponent().lastPathComponent)
         painel.nameFieldStringValue = base + (pre.nome.contains("Celular") ? "-leve" : "") + ".mp4"
         painel.allowedContentTypes = [.mpeg4Movie]
+        let (vista, menu) = escolhaLegenda()
+        if !projeto.legendas.isEmpty { painel.accessoryView = vista }
         guard painel.runModal() == .OK, let saida = painel.url else { return }
         if FileManager.default.fileExists(atPath: saida.path) {
             // nunca sobrescrever uma versão anterior sem querer
@@ -550,6 +552,12 @@ final class Estado: ObservableObject {
             a.addButton(withTitle: "Cancelar"); a.addButton(withTitle: "Substituir")
             if a.runModal() != .alertSecondButtonReturn { return }
         }
+        exportar(pre, para: saida, legenda: menu.selectedItem?.representedObject as? String)
+    }
+
+    /// Exporta com a legenda escolhida desenhada na imagem (nil: nenhuma).
+    func exportar(_ pre: Predefinicao, para saida: URL, legenda: String?, mostrar: Bool = true) {
+        if projeto.legendaQueimada != legenda { mudar { $0.legendaQueimada = legenda } }
         let p = projeto, pasta = pasta
         exportando = 0
         Task {
@@ -562,8 +570,8 @@ final class Estado: ObservableObject {
                 mensagem = r.aviso ?? String(format: "Exportado em %.0f s: %@ (pico do som %.1f dBFS)", Date().timeIntervalSince(inicio), saida.lastPathComponent, r.picoDB)
                 // legendas de todas as línguas ao lado do vídeo: video.pt.srt, video.pt.vtt…
                 let legs = gravarLegendas(base: saida.deletingPathExtension())
-                if !legs.isEmpty, r.aviso == nil { mensagem! += " · \(legs.count / 2) língua(s) de legenda em SRT e VTT" }
-                NSWorkspace.shared.activateFileViewerSelecting([saida])
+                if !legs.isEmpty, r.aviso == nil { mensagem! += " · \(legs.count / 2) língua(s) em SRT e VTT · " + (legenda.map { "legenda \($0) na imagem" } ?? "sem legenda na imagem") }
+                if mostrar { NSWorkspace.shared.activateFileViewerSelecting([saida]) }
             } catch {
                 exportando = nil
                 mensagem = "A exportação falhou: \(error.localizedDescription)"

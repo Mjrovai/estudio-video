@@ -27,6 +27,16 @@ final class Delegado: NSObject, NSApplicationDelegate {
         w.contentView = NSHostingView(rootView: JanelaPrincipal().environmentObject(estado))
         w.makeKeyAndOrderFront(nil); janelaTeste = w
         let espera = amb["ESTUDIO_ESPERA"].flatMap(Double.init) ?? 5
+        // ESTUDIO_EXPORTA=saida.mp4,en: escolhe a legenda no menu da janela de exportar e exporta em 720p
+        if let x = amb["ESTUDIO_EXPORTA"]?.split(separator: ",").map(String.init), x.count == 2 {
+            let (vista, menu) = estado.escolhaLegenda()
+            menu.selectItem(withTitle: "Fixa em \(x[1])")
+            if let rep = vista.bitmapImageRepForCachingDisplay(in: vista.bounds) {
+                vista.cacheDisplay(in: vista.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: destino + ".menu.png"))
+            }
+            estado.exportar(.celular, para: URL(fileURLWithPath: x[0]), legenda: menu.selectedItem?.representedObject as? String, mostrar: false)
+        }
         // ESTUDIO_PULA=300,0: depois de aberta a janela, leva o cursor a esses tempos, um por segundo (testa a rolagem)
         for (k, t) in (amb["ESTUDIO_PULA"] ?? "").split(separator: ",").compactMap({ Double($0) }).enumerated() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2 + Double(k)) { estado.irPara(t) }

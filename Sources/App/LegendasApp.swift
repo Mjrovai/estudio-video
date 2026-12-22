@@ -80,6 +80,21 @@ extension Estado {
         return feitos
     }
 
+    /// Escolha que aparece dentro da janela de exportar: que legenda vai desenhada na imagem.
+    func escolhaLegenda() -> (NSView, NSPopUpButton) {
+        let menu = NSPopUpButton()
+        menu.addItem(withTitle: "Nenhuma (só arquivos .srt e .vtt)")
+        for ls in projeto.legendas {
+            menu.addItem(withTitle: "Fixa em \(ls.lingua)")
+            menu.lastItem?.representedObject = ls.lingua
+            if ls.lingua == projeto.legendaQueimada { menu.select(menu.lastItem) }
+        }
+        let linha = NSStackView(views: [NSTextField(labelWithString: "Legenda na imagem:"), menu])
+        linha.edgeInsets = NSEdgeInsets(top: 12, left: 20, bottom: 12, right: 20)
+        linha.frame = NSRect(origin: .zero, size: linha.fittingSize)
+        return (linha, menu)
+    }
+
     func exportarLegendas() {
         guard !projeto.legendas.isEmpty else { mensagem = "O projeto não tem legendas."; return }
         let painel = NSSavePanel()
