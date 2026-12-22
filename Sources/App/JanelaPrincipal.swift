@@ -28,6 +28,7 @@ struct JanelaPrincipal: View {
         }
         .sheet(isPresented: $e.telaInicio) { TelaInicio().environmentObject(e) }
         .sheet(isPresented: $e.folhaFala) { FolhaFala().environmentObject(e) }
+        .sheet(isPresented: $e.folhaVersao) { FolhaVersao().environmentObject(e) }
         .sheet(isPresented: $e.folhaTraducao) { FolhaTraducao().environmentObject(e) }
         .navigationTitle(e.nomeProjeto + (e.modificado ? " — editado" : ""))
         .onDrop(of: [.fileURL], isTargeted: nil) { itens in

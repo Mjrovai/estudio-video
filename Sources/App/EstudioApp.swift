@@ -53,6 +53,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
         }
         if let r = amb["ESTUDIO_RASCUNHO"] { Task { try? await Task.sleep(for: .seconds(2)); await testarRascunho(estado, URL(fileURLWithPath: r), lingua: amb["ESTUDIO_LINGUA"] ?? "es") } }
         if let r = amb["ESTUDIO_TRADUZTEXTOS"] { Task { try? await Task.sleep(for: .seconds(2)); await testarTraducaoDosTextos(estado, URL(fileURLWithPath: r)) } }
+        if let l = amb["ESTUDIO_VERSAO"] { Task { try? await Task.sleep(for: .seconds(2)); await testarVersao(estado, l) } }
         if let r = amb["ESTUDIO_ROTEIRO"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let cs = estado.projeto.trilhas.filter { $0.tipo == .video }.flatMap(\.clipes); if let i = Int(r), i > 1, i <= cs.count { estado.selecao = cs[i - 1].id }; estado.abrirRoteiro() } }
         if let f = amb["ESTUDIO_SLIDES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarSlides(estado, URL(fileURLWithPath: f)) } }
         if amb["ESTUDIO_NARRA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarNarracao(estado, w) } }
@@ -223,6 +224,7 @@ struct EstudioApp: App {
             CommandGroup(replacing: .saveItem) {
                 Button("Salvar") { estado.salvar() }.keyboardShortcut("s")
                 Button("Salvar como…") { estado.salvar(como: true) }.keyboardShortcut("s", modifiers: [.command, .shift])
+                Button("Criar versão em outra língua…") { estado.folhaVersao = true }.disabled(estado.projeto.duracao == 0 || estado.narrando != nil)
                 Divider()
                 ForEach(Predefinicao.todas, id: \.nome) { pre in
                     Button("Exportar \(pre.nome)…") { estado.exportar(pre) }.disabled(estado.exportando != nil)

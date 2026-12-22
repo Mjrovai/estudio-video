@@ -196,10 +196,10 @@ struct MarcaRascunho: View {
     @EnvironmentObject var e: Estado
     let n: Narracao
     var body: some View {
-        if n.rascunho == true, let c = n.clipe {
+        if n.rascunho == true {
             Label(n.traduzido == true ? "Traduzido pela IA" : "Rascunho da IA", systemImage: "sparkles").foregroundStyle(.orange).fixedSize().help("Confira nomes, números e fatos. O aviso sai quando você editar o texto ou clicar em Revisado.")
             Button("Revisado") { e.editarNarracao(n.id) { $0.rascunho = nil } }.fixedSize().help("O texto está bom assim")
-            if n.traduzido != true { Button("Outra versão") { e.rascunhar([c], outra: true) }.fixedSize().disabled(e.narrando != nil).help("O modelo escreve este slide de outro jeito; ⌘Z volta") }
+            if n.traduzido != true, let c = n.clipe { Button("Outra versão") { e.rascunhar([c], outra: true) }.fixedSize().disabled(e.narrando != nil).help("O modelo escreve este slide de outro jeito; ⌘Z volta") }
         }
     }
 }

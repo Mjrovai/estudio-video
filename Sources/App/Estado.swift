@@ -25,6 +25,7 @@ final class Estado: ObservableObject {
     @Published var folhaFala = false           // janela "Gerar legendas da fala" aberta
     @Published var transcrevendo: Double?      // andamento da transcrição
     var tarefaFala: Task<Void, Never>?
+    @Published var folhaVersao = false         // janela "Criar versão em outra língua" aberta
     @Published var folhaTraducao = false       // janela "Traduzir legendas" aberta
     @Published var traduzindo: Double?         // andamento da tradução
     var tarefaTraducao: Task<Void, Never>?
@@ -180,8 +181,9 @@ final class Estado: ObservableObject {
             try? await Task.sleep(for: .milliseconds(120))
             if Task.isCancelled { return }
             // preparar uma foto leva um ou dois segundos na primeira vez
-            let aviso = "Preparando as fotos…", demora = Task { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { mensagem = aviso } }
-            defer { demora.cancel(); if mensagem == aviso { mensagem = nil } }
+            let aviso = "Preparando as fotos…"; var anterior: String?
+            let demora = Task { try? await Task.sleep(for: .milliseconds(500)); if !Task.isCancelled { if mensagem != aviso { anterior = mensagem }; mensagem = aviso } }
+            defer { demora.cancel(); if mensagem == aviso { mensagem = anterior } }
             do {
                 let m = try await Montador.montar(p, pasta: pasta)
                 if Task.isCancelled { return }
@@ -196,6 +198,7 @@ final class Estado: ObservableObject {
                 if let m = erroMontagem, mensagem == m { mensagem = nil }   // só tira o erro que já foi resolvido
                 erroMontagem = nil
             } catch {
+                if Task.isCancelled || error is CancellationError { return }   // outra montagem já tomou o lugar desta
                 erroMontagem = error.localizedDescription; mensagem = erroMontagem
             }
         }
