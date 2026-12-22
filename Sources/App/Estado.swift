@@ -36,6 +36,7 @@ final class Estado: ObservableObject {
     @Published var revisao = ("", "")          // línguas da janela de revisão: original e tradução
     var janelaRevisao: NSWindow?
     var janelaRoteiro: NSWindow?
+    @Published var semNarrar = Set<String>()   // narrações desmarcadas no Roteiro
     private var soltoAceito: URL?              // projeto sem pasta que a pessoa quis salvar assim mesmo
     var edicaoTexto: String?                   // legenda cujo texto está sendo digitado (um desfazer só)
     @Published var trilhaAtiva: String?

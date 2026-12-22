@@ -42,5 +42,12 @@ import EstudioCore
         let nova = URL(fileURLWithPath: s)
         do { let j = try PastaProjeto.juntar(e.projeto, de: e.pasta, em: nova); try PastaProjeto.gravar(j.projeto, em: nova); diz("juntar numa pasta", j.faltam.isEmpty, "\(j.copiadas) arquivos") } catch { diz("juntar numa pasta", false, "\(error)") }
     }
+    // desmarcar todos e gerar só um
+    if ProcessInfo.processInfo.environment["ESTUDIO_UM"] != nil {
+        e.semNarrar = Set(e.projeto.narracoes.map(\.id)); let x = e.projeto.narracoes[2]
+        e.escreverNarracao(clipe: x.clipe!, corta(x.texto, 1)); let outros = e.projeto.narracoes.filter { $0.id != x.id && $0.falta }.count
+        e.narrar([x.id], tomadas: 1); await e.tarefaNarracao?.value
+        diz("gerar só um", !n(x.id).falta && e.projeto.narracoes.filter(\.falta).count == outros, "\(outros) continuam por gerar")
+    }
     e.selecao = nil; try? await Task.sleep(for: .seconds(1))
 }

@@ -39,6 +39,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
             }
         }
+        if amb["ESTUDIO_ROTEIRO"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { estado.abrirRoteiro() } }
         if let f = amb["ESTUDIO_SLIDES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarSlides(estado, URL(fileURLWithPath: f)) } }
         if amb["ESTUDIO_NARRA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarNarracao(estado, w) } }
         // ESTUDIO_PIP=1: vídeo pequeno num canto

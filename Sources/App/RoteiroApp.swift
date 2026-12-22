@@ -72,7 +72,6 @@ extension Estado {
 /// Janela "Roteiro": todas as imagens e vídeos em ordem, com o texto de cada um. Aqui se confirma e se gera a voz.
 struct Roteiro: View {
     @EnvironmentObject var e: Estado
-    @StateObject private var fora = Guarda<Set<String>>([])   // narrações desmarcadas
     @AppStorage("tomadas") private var tomadas = 3
 
     var linhas: [Clipe] {
@@ -81,28 +80,33 @@ struct Roteiro: View {
 
     var body: some View {
         let porClipe = Dictionary(e.projeto.narracoes.compactMap { n in n.clipe.map { ($0, n) } }, uniquingKeysWith: { a, _ in a })
-        let fila = linhas.compactMap { porClipe[$0.id] }.filter { $0.falta && !fora.v.contains($0.id) }
+        let faltam = linhas.compactMap { porClipe[$0.id] }.filter(\.falta)
+        let fila = faltam.filter { !e.semNarrar.contains($0.id) }
         let segundos = fila.reduce(0) { $0 + $1.estimativa }
         let base = porClipe.values.first
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 if let b = base {
-                    Picker("Voz de todos", selection: Binding(get: { b.voz }, set: { v in todos { $0.voz = v; if let i = Voz.com(v)?.idiomas, !i.contains($0.lingua) { $0.lingua = i.first ?? "pt" } } })) {
+                    Picker("Voz", selection: Binding(get: { b.voz }, set: { v in todos { $0.voz = v; if let i = Voz.com(v)?.idiomas, !i.contains($0.lingua) { $0.lingua = i.first ?? "pt" } } })) {
                         ForEach(Voz.todas) { Text($0.nome).tag($0.id) }
                     }.fixedSize()
-                    Picker("Língua do texto", selection: Binding(get: { b.lingua }, set: { v in todos { $0.lingua = v } })) {
+                    Picker("Língua", selection: Binding(get: { b.lingua }, set: { v in todos { $0.lingua = v } })) {
                         ForEach(Voz.com(b.voz)?.idiomas ?? ["pt"], id: \.self) { Text(["pt": "Português", "en": "Inglês", "es": "Espanhol"][$0] ?? $0).tag($0) }
                     }.fixedSize()
                 }
                 Picker("Qualidade", selection: $tomadas) { Text("Melhor (3 tomadas)").tag(3); Text("Rascunho (1 tomada)").tag(1) }.fixedSize()
                     .help("Com 3 tomadas, o app grava cada frase três vezes e fica com a melhor")
                 Spacer()
+                if !faltam.isEmpty {
+                    Button("Marcar todos") { e.semNarrar.subtract(faltam.map(\.id)) }.fixedSize().disabled(fila.count == faltam.count)
+                    Button("Desmarcar todos") { e.semNarrar.formUnion(faltam.map(\.id)) }.fixedSize().disabled(fila.isEmpty)
+                }
             }.padding(12)
             Divider()
             ScrollView {
                 LazyVStack(spacing: 10) {
                     ForEach(Array(linhas.enumerated()), id: \.element.id) { i, c in
-                        LinhaRoteiro(numero: i + 1, c: c, n: porClipe[c.id], fora: $fora.v)
+                        LinhaRoteiro(numero: i + 1, c: c, n: porClipe[c.id], fora: $e.semNarrar, tomadas: tomadas)
                     }
                 }.padding(12)
             }
@@ -115,11 +119,11 @@ struct Roteiro: View {
                 } else if let m = e.mensagem { Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
                 Spacer()
                 if !fila.isEmpty { Text("\(fila.count) por gerar · \(Self.tempo(segundos)) de fala · leva uns \(Self.tempo(Self.espera(fila, tomadas)))").font(.caption).foregroundStyle(.secondary) }
-                Button { e.narrar(fila.map(\.id), tomadas: tomadas) } label: { Label(fila.isEmpty ? "Tudo gerado" : "Gerar áudio e legendas (\(fila.count))", systemImage: "waveform.badge.mic") }
+                Button { e.narrar(fila.map(\.id), tomadas: tomadas) } label: { Label(faltam.isEmpty ? "Tudo gerado" : fila.isEmpty ? "Nenhum marcado" : "Gerar áudio e legendas (\(fila.count))", systemImage: "waveform.badge.mic") }
                     .buttonStyle(.borderedProminent).disabled(fila.isEmpty || e.narrando != nil)
             }.padding(12)
         }
-        .frame(minWidth: 760, minHeight: 420)
+        .frame(minWidth: 860, minHeight: 420)
     }
 
     func todos(_ f: (inout Narracao) -> Void) { e.mudar { p in for k in p.narracoes.indices where p.narracoes[k].clipe != nil { f(&p.narracoes[k]) } } }
@@ -135,6 +139,7 @@ struct LinhaRoteiro: View {
     @EnvironmentObject var e: Estado
     let numero: Int, c: Clipe, n: Narracao?
     @Binding var fora: Set<String>
+    let tomadas: Int
     @StateObject private var mini = Guarda<NSImage?>(nil)
 
     var body: some View {
@@ -156,6 +161,7 @@ struct LinhaRoteiro: View {
                     if let n, !n.vazia {
                         if n.falta {
                             Toggle("Narrar", isOn: Binding(get: { !fora.contains(n.id) }, set: { if $0 { fora.remove(n.id) } else { fora.insert(n.id) } })).toggleStyle(.checkbox)
+                            Button("Gerar só este") { e.narrar([n.id], tomadas: tomadas) }.disabled(e.narrando != nil).help("Grava a voz e as legendas deste slide, sem mexer nos outros")
                             Text(n.som == nil ? "cerca de \(Roteiro.tempo(n.estimativa))" : "o texto mudou: falta gerar de novo").foregroundStyle(n.som == nil ? Color.secondary : .orange)
                         } else {
                             Label("Pronta", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
