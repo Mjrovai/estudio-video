@@ -120,6 +120,7 @@ struct PainelNarracao: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Narração").font(sozinha ? .headline : .subheadline.bold())
             Text(n.clipe == nil ? "Começa em \(relogio(e.projeto.comeco(n)))" : "Acompanha esta imagem ou vídeo.").font(.caption).foregroundStyle(.secondary)
+            if let c = n.clipe { Button { e.abrirRoteiro(em: c) } label: { Label("Ver todos no Roteiro…", systemImage: "list.bullet.rectangle") } }
             CampoTexto(ler: { e.projeto.narracoes.first { $0.id == n.id }?.texto ?? "" }, gravar: { v in e.editarNarracao(n.id, texto: true) { $0.texto = v } },
                        pedirFoco: e.focarNarracao, focoAoAbrir: n.texto.isEmpty && e.narracaoRecente, chave: "painel")
                 .id(n.id).frame(height: 130)
@@ -191,7 +192,7 @@ struct SecaoNarracoes: View {
             }
             HStack {
                 Button { e.novaNarracao() } label: { Label("Nova no cursor", systemImage: "text.bubble") }
-                Button("Roteiro…") { e.abrirRoteiro() }.help("Ver todas as imagens com os seus textos, revisar e gerar")
+                Button("Ver todos no Roteiro…") { e.abrirRoteiro() }.help("Ver todas as imagens com os seus textos, revisar e gerar")
                 if !faltam.isEmpty { Button("Gerar as que faltam (\(faltam.count))") { e.narrar(faltam.map(\.id)) }.disabled(e.narrando != nil) }
             }
             if ns.isEmpty { Text("Para narrar uma foto, clique nela e depois em Escrever narração.").font(.caption).foregroundStyle(.secondary) }

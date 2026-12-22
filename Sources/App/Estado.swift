@@ -37,6 +37,7 @@ final class Estado: ObservableObject {
     var janelaRevisao: NSWindow?
     var janelaRoteiro: NSWindow?
     @Published var telaInicio = false
+    @Published var irNoRoteiro: String?      // imagem que o Roteiro deve mostrar
     @Published var semNarrar = Set<String>()   // narrações desmarcadas no Roteiro
     private var soltoAceito: URL?              // projeto sem pasta que a pessoa quis salvar assim mesmo
     var edicaoTexto: String?                   // legenda cujo texto está sendo digitado (um desfazer só)
@@ -616,18 +617,22 @@ final class Estado: ObservableObject {
         painel.message = "Escolha a pasta do projeto (ou o projeto.json dentro dela)"
         painel.directoryURL = Estado.pastaDosProjetos()
         guard painel.runModal() == .OK, let u = painel.url else { return }
-        abrir(u)
+        abrir(u, perguntar: true)
     }
 
-    func abrir(_ escolhido: URL) {
-        var u = PastaProjeto.arquivo(escolhido)
+    /// `perguntar`: só quando a pessoa escolheu este arquivo na janela Abrir. Por comando, Finder ou lista, vai direto ao da pasta.
+    func abrir(_ escolhido: URL, perguntar: Bool = false) {
+        var u = PastaProjeto.arquivo(escolhido), trocado = false
         // projeto antigo que já ganhou a sua pasta: oferece a pasta, para não trabalhar em dois lugares
-        if ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"] == nil, let nova = PastaProjeto.versaoEmPasta(de: u, dentro: Estado.pastaDosProjetos()) {
+        let amb = ProcessInfo.processInfo.environment
+        if amb["ESTUDIO_CAPTURA"] == nil || amb["ESTUDIO_ANTIGO"] != nil, let nova = PastaProjeto.versaoEmPasta(de: u, dentro: Estado.pastaDosProjetos()) {
+            if perguntar {
             let a = NSAlert()
             a.messageText = "Este projeto já tem uma pasta própria."
             a.informativeText = "Você pediu o antigo, em \(Estado.curto(u.deletingLastPathComponent())). O atual está em \(Estado.curto(nova.deletingLastPathComponent())), com as mídias e as legendas."
             a.addButton(withTitle: "Abrir o da pasta"); a.addButton(withTitle: "Abrir o antigo")
             if a.runModal() == .alertFirstButtonReturn { u = nova }
+            } else { esquecer(u); u = nova; trocado = true }
         }
         guard FileManager.default.fileExists(atPath: u.path) else { mensagem = "\(escolhido.lastPathComponent) não é a pasta de um projeto do Estúdio."; return }
         do {
@@ -637,7 +642,7 @@ final class Estado: ObservableObject {
             cabeca = 0; remontar()
             lembrar(u)
             let faltam = projeto.todasAsMidias.map { Projeto.url($0, pasta: pasta) }.filter { !FileManager.default.fileExists(atPath: $0.path) }
-            mensagem = faltam.isEmpty ? nil : "Não achei \(faltam.count) mídia(s): \(faltam.map(\.lastPathComponent).joined(separator: ", "))"
+            mensagem = faltam.isEmpty ? (trocado ? "Abri o projeto da pasta \(Estado.curto(u.deletingLastPathComponent())), no lugar do antigo." : nil) : "Não achei \(faltam.count) mídia(s): \(faltam.map(\.lastPathComponent).joined(separator: ", "))"
         } catch {
             mensagem = "Não consegui abrir: \(error.localizedDescription)"
         }
@@ -718,6 +723,10 @@ final class Estado: ObservableObject {
     /// Últimos projetos, para o menu Abrir recente.
     static var recentes: [URL] {
         (UserDefaults.standard.stringArray(forKey: "recentes") ?? []).map { URL(fileURLWithPath: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) }
+    }
+    func esquecer(_ u: URL) {
+        if ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"] != nil { return }
+        UserDefaults.standard.set(Estado.recentes.map(\.path).filter { $0 != u.standardizedFileURL.path }, forKey: "recentes")
     }
     func lembrar(_ u: URL) {
         if ProcessInfo.processInfo.environment["ESTUDIO_CAPTURA"] != nil { return }   // testes não entram na lista

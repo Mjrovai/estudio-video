@@ -36,7 +36,7 @@ extension Estado {
 
     func lerApresentacao(_ u: URL) {
         guard tarefaNarracao == nil else { return }
-        let destino = pastaDasVozes, deQuem = url
+        let destino = pastaDasVozes, deQuem = url, vazio = projeto.trilhas.allSatisfy { $0.clipes.isEmpty }
         narrando = (0, "abrindo a apresentação"); mensagem = nil
         tarefaNarracao = Task {
             defer { narrando = nil; tarefaNarracao = nil }
@@ -49,13 +49,17 @@ extension Estado {
                     p.por(r.slides.map { ($0, caminho($0.imagem)) }, em: p.duracao, voz: voz, lingua: r.lingua)
                 }
                 let sem = r.slides.filter(\.notas.isEmpty).count
+                // projeto que nasceu desta importação: já fica guardado. Num que já existia, quem salva é a pessoa.
+                if vazio, let u = url, PastaProjeto.eh(u) { salvar() }
                 mensagem = "\(r.slides.count) slides\(sem > 0 ? ", \(sem) sem notas" : "")\(r.doPDF ? ", com as imagens do PDF ao lado" : ""). Revise o texto e gere a voz."
                 abrirRoteiro()
             } catch { mensagem = Task.isCancelled ? "Importação cancelada." : error.localizedDescription }
         }
     }
 
-    func abrirRoteiro() {
+    /// Mostra todos os slides com os textos, a partir da imagem selecionada.
+    func abrirRoteiro(em c: String? = nil) {
+        irNoRoteiro = c ?? selecao
         if let w = janelaRoteiro { w.makeKeyAndOrderFront(nil); return }
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 700), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         w.title = "Roteiro"
@@ -107,12 +111,16 @@ struct Roteiro: View {
                 }
             }.padding(12)
             Divider()
+            ScrollViewReader { rolo in
             ScrollView {
                 LazyVStack(spacing: 10) {
                     ForEach(Array(linhas.enumerated()), id: \.element.id) { i, c in
                         LinhaRoteiro(numero: i + 1, c: c, n: porClipe[c.id], fora: $e.semNarrar, tomadas: tomadas)
                     }
                 }.padding(12)
+            }
+            .onAppear { rolar(rolo) }
+            .onChange(of: e.irNoRoteiro) { rolar(rolo) }
             }
             Divider()
             HStack(spacing: 12) {
@@ -128,6 +136,11 @@ struct Roteiro: View {
             }.padding(12)
         }
         .frame(minWidth: 860, minHeight: 420)
+    }
+
+    func rolar(_ r: ScrollViewProxy) {
+        guard let c = e.irNoRoteiro else { return }
+        DispatchQueue.main.async { r.scrollTo(c, anchor: .top); e.irNoRoteiro = nil }
     }
 
     func todos(_ f: (inout Narracao) -> Void) { e.mudar { p in for k in p.narracoes.indices where p.narracoes[k].clipe != nil { f(&p.narracoes[k]) } } }

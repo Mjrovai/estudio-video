@@ -67,7 +67,8 @@ func relogio(_ t: Double, fps: Int = 30) -> String {
 struct Transporte: View {
     @EnvironmentObject var e: Estado
 
-    func botoes() -> some View {
+    /// `curto`: os que têm tecla conhecida ficam só com o ícone, para sobrar lugar para os nomes dos outros.
+    func botoes(curto: Bool = false) -> some View {
         HStack(spacing: 9) {
             Button { e.irPara(0) } label: { Image(systemName: "backward.end.fill") }.help("Início")
             Button { e.tocarPausar() } label: { Image(systemName: e.tocando ? "pause.fill" : "play.fill").frame(width: 18) }.help("Tocar ou pausar (espaço)")
@@ -75,11 +76,12 @@ struct Transporte: View {
                 .font(.system(.body, design: .monospaced)).lineLimit(1).fixedSize()
             Divider().frame(height: 16)
             Button { e.cortarNoCursor() } label: { Label("Dividir", systemImage: "scissors") }.help("Dividir o clipe em dois, no ponto do cursor vermelho (⌘B)")
-            Button { e.marcarNoCursor() } label: { Label("Marcar", systemImage: "flag") }.help("Pôr ou tirar um marcador no cursor (M). ⌥← e ⌥→ pulam entre marcadores")
-            Button { e.apagarSelecao() } label: { Label("Apagar", systemImage: "trash") }.help("Apagar o clipe selecionado (Delete)").disabled(e.selecao == nil && e.tituloSel == nil && e.legendaSel == nil)
-            Button { e.fusaoComAnterior(0.5) } label: { Label("Fusão", systemImage: "square.on.square") }.help("Fusão de 0,5 s com o clipe anterior (⌘T)").disabled(e.selecao == nil)
+            Button { e.marcarNoCursor() } label: { if curto { Image(systemName: "flag") } else { Label("Marcar", systemImage: "flag") } }.help("Pôr ou tirar um marcador no cursor (M). ⌥← e ⌥→ pulam entre marcadores")
+            Button { e.apagarSelecao() } label: { if curto { Image(systemName: "trash") } else { Label("Apagar", systemImage: "trash") } }.help("Apagar o clipe selecionado (Delete)").disabled(e.selecao == nil && e.tituloSel == nil && e.legendaSel == nil)
+            Button { e.fusaoComAnterior(0.5) } label: { if curto { Image(systemName: "square.on.square") } else { Label("Fusão", systemImage: "square.on.square") } }.help("Fusão de 0,5 s com o clipe anterior (⌘T)").disabled(e.selecao == nil)
             Menu { MenuTitulos() } label: { Label("Título", systemImage: "textformat") }.menuStyle(.borderlessButton).fixedSize().help("Pôr um texto na tela")
             Button { e.novaNarracao() } label: { Label("Narração", systemImage: "text.bubble") }.help("Escrever um texto para ser falado: na imagem selecionada ou a partir do cursor")
+            Button { e.abrirRoteiro() } label: { Label("Roteiro", systemImage: "list.bullet.rectangle") }.help("Todos os slides e imagens lado a lado com a narração (⌘R)")
             Button { e.desfazerUltima() } label: { Image(systemName: "arrow.uturn.backward") }.help("Desfazer (⌘Z)").disabled(!e.podeDesfazer)
             Button { e.zoom = max(e.zoom / 1.5, 1) } label: { Image(systemName: "minus.magnifyingglass") }.help("Afastar (−)")
             Button { e.zoom = min(e.zoom * 1.5, 400) } label: { Image(systemName: "plus.magnifyingglass") }.help("Aproximar (+)")
@@ -91,6 +93,7 @@ struct Transporte: View {
         // com pouco espaço, os botões ficam só com o ícone (o nome aparece ao parar o mouse)
         ViewThatFits(in: .horizontal) {
             botoes().labelStyle(.titleAndIcon).fixedSize()
+            botoes(curto: true).labelStyle(.titleAndIcon).fixedSize()
             botoes().labelStyle(.iconOnly).fixedSize()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -121,5 +124,6 @@ struct Transporte: View {
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }

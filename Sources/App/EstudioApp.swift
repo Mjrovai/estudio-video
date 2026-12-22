@@ -51,7 +51,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 wf.close()
             }
         }
-        if amb["ESTUDIO_ROTEIRO"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { estado.abrirRoteiro() } }
+        if let r = amb["ESTUDIO_ROTEIRO"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let cs = estado.projeto.trilhas.filter { $0.tipo == .video }.flatMap(\.clipes); if let i = Int(r), i > 1, i <= cs.count { estado.selecao = cs[i - 1].id }; estado.abrirRoteiro() } }
         if let f = amb["ESTUDIO_SLIDES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarSlides(estado, URL(fileURLWithPath: f)) } }
         if amb["ESTUDIO_NARRA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarNarracao(estado, w) } }
         // ESTUDIO_PIP=1: vídeo pequeno num canto
@@ -251,7 +251,7 @@ struct EstudioApp: App {
                 Divider()
                 Menu("Novo título") { MenuTitulos().environmentObject(estado) }
                 Button("Escrever narração…") { estado.novaNarracao() }
-                Button("Roteiro da narração…") { estado.abrirRoteiro() }
+                Button("Roteiro: todos os slides e textos…") { estado.abrirRoteiro() }.keyboardShortcut("r")
                 MenuEspaco(e: estado)
                 MenuMovimento(e: estado)
                 Button("Pequeno num canto (PIP)") { estado.porPip(true) }
