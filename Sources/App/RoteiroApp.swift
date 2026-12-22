@@ -62,7 +62,7 @@ extension Estado {
     func abrirRoteiro(em c: String? = nil) {
         irNoRoteiro = c ?? selecao
         if let w = janelaRoteiro { w.makeKeyAndOrderFront(nil); return }
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1080, height: 720), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1150, height: 720), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         w.title = "Roteiro"
         w.identifier = NSUserInterfaceItemIdentifier("revisao-roteiro")
         w.isReleasedWhenClosed = false
@@ -143,7 +143,7 @@ struct Roteiro: View {
                     .buttonStyle(.borderedProminent).disabled(fila.isEmpty || e.narrando != nil)
             }.padding(12)
         }
-        .frame(minWidth: 1040, minHeight: 420)
+        .frame(minWidth: 1110, minHeight: 420)
     }
 
     func rolar(_ r: ScrollViewProxy) {
