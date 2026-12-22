@@ -1,6 +1,7 @@
 import Foundation
 import EstudioCore
 import AVFoundation
+import ImageIO
 
 // Linha de comando do Estúdio: conferir e exportar um projeto sem abrir o app.
 //   estudio info projeto.json
@@ -62,6 +63,12 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 // regrava os .srt da pasta do projeto a partir do projeto.json dela
                 guard PastaProjeto.eh(url) else { print("não é uma pasta de projeto"); exit(1) }
                 try PastaProjeto.gravar(p, em: pasta); print(p.legendas.map { "\($0.lingua) (\($0.itens.count))" }.joined(separator: ", "))
+            case "titulo-png":
+                // desenha o título n como no preview: titulo-png projeto.json n saida.png
+                guard args.count >= 4, let n = Int(args[2]), p.titulos.indices.contains(n),
+                      let img = DesenhoTitulo.imagem(p.titulos[n], largura: p.formato.largura, altura: p.formato.altura),
+                      let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: args[3]) as CFURL, "public.png" as CFString, 1, nil) else { uso() }
+                CGImageDestinationAddImage(d, img, nil); CGImageDestinationFinalize(d)
             case "junta":
                 // cria a pasta do projeto, com mídias e legendas: junta projeto.json pasta-nova [legenda.pt.srt …]
                 guard args.count >= 3 else { uso() }

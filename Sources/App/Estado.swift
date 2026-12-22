@@ -10,13 +10,17 @@ final class Estado: ObservableObject {
     @Published var projeto: Projeto
     @Published var url: URL?
     @Published var selecao: String? {          // id do clipe selecionado
-        didSet { if selecao != nil { legendaSel = nil }; selecoes = selecao.map { [$0] } ?? [] }
+        didSet { if selecao != nil { legendaSel = nil; tituloSel = nil }; selecoes = selecao.map { [$0] } ?? [] }
     }
     @Published var selecoes: Set<String> = []  // todos os clipes selecionados (inclui o principal, `selecao`)
     @Published var laco: CGRect?               // retângulo de seleção sendo desenhado
     @Published var legendaSel: String? {       // id da legenda selecionada
-        didSet { if legendaSel != nil { selecao = nil } }
+        didSet { if legendaSel != nil { selecao = nil; tituloSel = nil } }
     }
+    @Published var tituloSel: String? {        // id do título selecionado
+        didSet { if tituloSel != nil { selecao = nil; legendaSel = nil } }
+    }
+    private var tituloCopiado: Titulo?
     @Published var linguaVista: String?        // língua das legendas na linha do tempo e no preview
     @Published var folhaFala = false           // janela "Gerar legendas da fala" aberta
     @Published var transcrevendo: Double?      // andamento da transcrição
@@ -101,7 +105,7 @@ final class Estado: ObservableObject {
                 case 115: self.irPara(0)                                        // Home
                 case 119: self.irPara(self.projeto.duracao)                     // End
                 case 51, 117: self.apagarSelecao()                              // Delete
-                case 53: self.selecao = nil; self.legendaSel = nil              // Esc
+                case 53: self.selecao = nil; self.legendaSel = nil; self.tituloSel = nil              // Esc
                 default:
                     switch tecla {
                     case "b": self.cortarNoCursor()
@@ -278,6 +282,7 @@ final class Estado: ObservableObject {
 
     func apagarSelecao() {
         if legendaSel != nil { apagarLegenda(); return }
+        if tituloSel != nil { apagarTitulo(); return }
         let ids = selecoes
         guard !grupo.isEmpty else { mensagem = "Selecione um clipe para apagar."; return }
         mudar { p in for i in p.trilhas.indices { p.trilhas[i].clipes.removeAll { ids.contains($0.id) } } }
@@ -325,20 +330,22 @@ final class Estado: ObservableObject {
     private var transferencia: [(trilha: Trilha, clipe: Clipe)] = []
 
     func copiar() {
+        if let i = tituloSelecionado { tituloCopiado = projeto.titulos[i]; transferencia = []; mensagem = "Título copiado. ⌘V cola no cursor."; return }
         let g = grupo
         guard !g.isEmpty else { mensagem = "Selecione um clipe para copiar."; return }
-        transferencia = g
+        transferencia = g; tituloCopiado = nil
         mensagem = "Copiado: \(g.count == 1 ? g[0].clipe.rotulo : "\(g.count) clipes"). ⌘V cola no cursor."
     }
 
     func recortar() {
-        guard !grupo.isEmpty else { mensagem = "Selecione um clipe para recortar."; return }
+        guard !grupo.isEmpty || tituloSelecionado != nil else { mensagem = "Selecione um clipe para recortar."; return }
         copiar(); apagarSelecao()
         mensagem = "Recortado. ⌘V cola no cursor."
     }
 
     /// Cola no cursor, na trilha ativa (ou na primeira trilha do mesmo tipo).
     func colar() {
+        if let t = tituloCopiado { porCopiaTitulo(t, em: cabeca); return }
         guard let t0 = transferencia.map(\.clipe.inicio).min() else { mensagem = "Nada copiado ainda."; return }
         porCopias(transferencia, deslocar: cabeca - t0, naTrilhaAtiva: Set(transferencia.map(\.trilha.id)).count == 1)
     }
@@ -360,6 +367,7 @@ final class Estado: ObservableObject {
 
     /// Duplica o clipe selecionado logo depois dele.
     func duplicar() {
+        if let i = tituloSelecionado { porCopiaTitulo(projeto.titulos[i], em: projeto.titulos[i].fim); return }
         let g = grupo
         guard let a = g.map(\.clipe.inicio).min(), let b = g.map(\.clipe.fim).max() else { return }
         porCopias(g, deslocar: b - a, naTrilhaAtiva: false)
@@ -587,7 +595,7 @@ final class Estado: ObservableObject {
     func novo() {
         guard confirmarDescarte() else { return }
         self.projeto = Estado().projeto
-        url = nil; selecao = nil; legendaSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false; irPara(0); remontar()
+        url = nil; selecao = nil; legendaSel = nil; tituloSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false; irPara(0); remontar()
     }
 
     func abrir() {
@@ -606,7 +614,7 @@ final class Estado: ObservableObject {
         guard FileManager.default.fileExists(atPath: u.path) else { mensagem = "\(escolhido.lastPathComponent) não é a pasta de um projeto do Estúdio."; return }
         do {
             projeto = try Projeto.abrir(u)
-            url = u; selecao = nil; legendaSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false
+            url = u; selecao = nil; legendaSel = nil; tituloSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false
             trilhaAtiva = projeto.trilhas.first?.id
             cabeca = 0; remontar()
             lembrar(u)

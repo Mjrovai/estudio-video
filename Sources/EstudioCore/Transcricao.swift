@@ -56,7 +56,7 @@ public enum Transcricao {
 
     /// Som das trilhas escolhidas num WAV mono de 16 kHz. Devolve a duração.
     static func gravarSom(_ p: Projeto, pasta: URL, trilhas ids: Set<String>, em destino: URL) async throws -> Double {
-        var q = p
+        var q = p; q.titulos = []
         q.trilhas = p.trilhas.filter { ids.contains($0.id) }
         for i in q.trilhas.indices {
             q.trilhas[i].muda = false

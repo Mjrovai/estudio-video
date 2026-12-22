@@ -16,11 +16,14 @@ public struct Projeto: Codable, Equatable, Sendable {
     /// Língua das legendas desenhadas no vídeo exportado (nil: nenhuma; os arquivos SRT/VTT saem sempre).
     public var legendaQueimada: String?
 
+    /// Textos na tela, desenhados por cima da imagem.
+    public var titulos: [Titulo] = []
+
     public init(nome: String, formato: Formato = Formato(), trilhas: [Trilha] = [], midias: [String] = []) {
         self.nome = nome; self.formato = formato; self.trilhas = trilhas; self.midias = midias
     }
 
-    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, legendaQueimada = "legenda_queimada" }
+    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, titulos, legendaQueimada = "legenda_queimada" }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         versao = try c.decodeIfPresent(Int.self, forKey: .versao) ?? 1
@@ -30,6 +33,7 @@ public struct Projeto: Codable, Equatable, Sendable {
         midias = try c.decodeIfPresent([String].self, forKey: .midias) ?? []
         marcadores = try c.decodeIfPresent([Double].self, forKey: .marcadores) ?? []
         legendas = try c.decodeIfPresent([Legendas].self, forKey: .legendas) ?? []
+        titulos = try c.decodeIfPresent([Titulo].self, forKey: .titulos) ?? []
         legendaQueimada = try c.decodeIfPresent(String.self, forKey: .legendaQueimada)
     }
 
@@ -40,8 +44,8 @@ public struct Projeto: Codable, Equatable, Sendable {
         return r
     }
 
-    /// Fim do último clipe (duração do vídeo exportado).
-    public var duracao: Double { trilhas.flatMap(\.clipes).map(\.fim).max() ?? 0 }
+    /// Fim do último clipe ou título (duração do vídeo exportado).
+    public var duracao: Double { max(trilhas.flatMap(\.clipes).map(\.fim).max() ?? 0, titulos.map(\.fim).max() ?? 0) }
 
     public func trilha(com id: String) -> Trilha? { trilhas.first { $0.id == id } }
 

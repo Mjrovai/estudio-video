@@ -42,7 +42,8 @@ public enum Montador {
         let entraPorFusao: Double   // sobreposição com o clipe anterior da mesma trilha (vídeo)
     }
 
-    public static func montar(_ p: Projeto, pasta: URL) async throws -> Montagem {
+    public static func montar(_ original: Projeto, pasta: URL) async throws -> Montagem {
+        let p = try original.comFundoParaTitulos()
         let comp = AVMutableComposition()
         let maior = p.trilhas.filter { $0.tipo == .audio || !$0.muda }.flatMap { t in t.clipes.map { $0.volumeDB + t.volumeDB } }.max() ?? 0
         let reforco = min(24, max(0, maior))

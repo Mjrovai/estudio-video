@@ -164,3 +164,7 @@ Predefinições:
 ## Pasta do projeto (22/12/2026)
 
 Cada projeto novo é uma pasta: `projeto.json`, `midias/` (cópias; no mesmo disco o macOS clona e não gasta espaço), `legendas/` (um .srt por língua, atualizado ao salvar) e `videos/` (lugar sugerido para exportar). Os originais nunca são movidos nem apagados. Os caminhos são relativos: a pasta pode mudar de lugar ou de computador. Projetos antigos, com um .json solto, continuam funcionando como estavam; "Salvar como…" cria a pasta.
+
+## Títulos (22/12/2026)
+
+Lista `titulos` no projeto.json, numa trilha própria. Três modelos: abertura, letreiro (nome e cargo) e créditos finais (depois do fim do vídeo, com fundo preto automático). O mesmo desenho serve ao preview e à exportação. O exportador grava sempre a taxa completa de quadros, também sobre imagem parada.

@@ -13,6 +13,7 @@ struct JanelaPrincipal: View {
                 VStack(spacing: 0) {
                     Player(player: e.player)
                         .background(Color.black)
+                        .overlay { SobreTitulos() }
                         .overlay { SobreLegenda() }
                     Transporte()
                 }
@@ -48,6 +49,7 @@ struct Player: NSViewRepresentable {
         v.player = player
         v.controlsStyle = .none
         v.videoGravity = .resizeAspect
+        v.allowsVideoFrameAnalysis = false      // sem o botão de texto ao vivo por cima dos títulos
         return v
     }
     func updateNSView(_ v: AVPlayerView, context: Context) {}
@@ -64,7 +66,7 @@ struct Transporte: View {
     @EnvironmentObject var e: Estado
     var body: some View {
         VStack(spacing: 4) {
-        HStack(spacing: 14) {
+        HStack(spacing: 9) {
             Button { e.irPara(0) } label: { Image(systemName: "backward.end.fill") }.help("Início")
             Button { e.tocarPausar() } label: { Image(systemName: e.tocando ? "pause.fill" : "play.fill").frame(width: 18) }.help("Tocar ou pausar (espaço)")
             Text(relogio(e.cabeca, fps: e.projeto.formato.fps) + "  /  " + relogio(e.projeto.duracao, fps: e.projeto.formato.fps))
@@ -72,8 +74,9 @@ struct Transporte: View {
             Divider().frame(height: 16)
             Button { e.cortarNoCursor() } label: { Label("Dividir", systemImage: "scissors") }.help("Dividir o clipe em dois, no ponto do cursor vermelho (⌘B)")
             Button { e.marcarNoCursor() } label: { Label("Marcar", systemImage: "flag") }.help("Pôr ou tirar um marcador no cursor (M). ⌥← e ⌥→ pulam entre marcadores")
-            Button { e.apagarSelecao() } label: { Label("Apagar", systemImage: "trash") }.help("Apagar o clipe selecionado (Delete)").disabled(e.selecao == nil)
+            Button { e.apagarSelecao() } label: { Label("Apagar", systemImage: "trash") }.help("Apagar o clipe selecionado (Delete)").disabled(e.selecao == nil && e.tituloSel == nil && e.legendaSel == nil)
             Button { e.fusaoComAnterior(0.5) } label: { Label("Fusão", systemImage: "square.on.square") }.help("Fusão de 0,5 s com o clipe anterior (⌘T)").disabled(e.selecao == nil)
+            Menu { MenuTitulos() } label: { Label("Título", systemImage: "textformat") }.menuStyle(.borderlessButton).fixedSize().help("Pôr um texto na tela")
             Button { e.desfazerUltima() } label: { Image(systemName: "arrow.uturn.backward") }.help("Desfazer (⌘Z)").disabled(!e.podeDesfazer)
             Button { e.zoom = max(e.zoom / 1.5, 1) } label: { Image(systemName: "minus.magnifyingglass") }.help("Afastar (−)")
             Button { e.zoom = min(e.zoom * 1.5, 400) } label: { Image(systemName: "plus.magnifyingglass") }.help("Aproximar (+)")

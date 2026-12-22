@@ -39,6 +39,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
             }
         }
+        // ESTUDIO_TITULO=1: cria os três modelos, edita, arrasta na tela com o mouse, desfaz e confere
+        if amb["ESTUDIO_TITULO"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarTitulos(estado, w) } }
         // ESTUDIO_PASTA=pasta nova: salva o projeto numa pasta e confere
         if let d = amb["ESTUDIO_PASTA"] {
             Task { @MainActor in
@@ -217,6 +219,8 @@ struct EstudioApp: App {
                 Button("Marcador anterior  (⌥←)") { estado.irMarcador(proximo: false) }
                 Button("Próximo marcador  (⌥→)") { estado.irMarcador(proximo: true) }
                 Button("Tirar todos os marcadores") { estado.tirarTodosMarcadores() }.disabled(estado.projeto.marcadores.isEmpty)
+                Divider()
+                Menu("Novo título") { ForEach(ModeloTitulo.allCases, id: \.self) { m in Button(m.rawValue) { estado.novoTitulo(m) } } }
                 Divider()
                 Button("Gerar legendas da fala…") { estado.folhaFala = true }.disabled(estado.transcrevendo != nil)
                 Button("Traduzir legendas…") { estado.folhaTraducao = true }.disabled(estado.projeto.legendas.isEmpty || estado.traduzindo != nil)

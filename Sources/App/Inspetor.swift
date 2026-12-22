@@ -8,7 +8,9 @@ struct Inspetor: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if let (l, i) = e.legendaSelecionada {
+                if let i = e.tituloSelecionado {
+                    PainelTitulo(i: i)
+                } else if let (l, i) = e.legendaSelecionada {
                     PainelLegenda(l: l, i: i)
                 } else if e.grupo.count > 1 {
                     painelGrupo()

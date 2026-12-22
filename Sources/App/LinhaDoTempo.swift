@@ -14,8 +14,9 @@ struct LinhaDoTempo: View {
     @StateObject private var rolagem = Guarda<ScrollPosition>(ScrollPosition(edge: .leading))
     @StateObject private var visivel = Guarda<CGRect>(.zero)       // parte da linha do tempo na tela (x e largura)
 
+    var temTitulos: Bool { !e.projeto.titulos.isEmpty }
     var temLegendas: Bool { !e.projeto.legendas.isEmpty }
-    var alturaCursor: CGFloat { alturaRegua + alturaTrilha * CGFloat(e.projeto.trilhas.count + (temLegendas ? 1 : 0)) }
+    var alturaCursor: CGFloat { alturaRegua + alturaTrilha * CGFloat(e.projeto.trilhas.count + (temLegendas ? 1 : 0) + (temTitulos ? 1 : 0)) }
 
     /// A linha do tempo acompanha o cursor: volta ao começo com ele e vira a página durante a reprodução.
     func seguir(_ t: Double) {
@@ -36,6 +37,7 @@ struct LinhaDoTempo: View {
                 VStack(spacing: 0) {
                     Color.clear.frame(height: alturaRegua)
                     ForEach(e.projeto.trilhas) { t in Cabecalho(trilha: t) }
+                    if temTitulos { CabecalhoTitulos() }
                     if temLegendas { CabecalhoLegendas() }
                     Color.clear.frame(height: alturaTrilha)
                 }
@@ -48,6 +50,7 @@ struct LinhaDoTempo: View {
                             ForEach(e.projeto.trilhas) { t in
                                 Faixa(trilha: t, largura: largura).zIndex(e.arrastandoDe == t.id ? 1 : 0)
                             }
+                            if temTitulos { FaixaTitulos(largura: largura) }
                             if temLegendas { FaixaLegendas(largura: largura) }
                             ZonaTrilhaNova(largura: largura)
                         }
@@ -112,7 +115,7 @@ struct Cabecalho: View {
         .background(e.trilhaAtiva == trilha.id ? Color.accentColor.opacity(0.18) : Color(nsColor: .controlBackgroundColor))
         .overlay(alignment: .bottom) { Divider() }
         .contentShape(Rectangle())
-        .onTapGesture { e.soltarFoco(); e.trilhaAtiva = trilha.id; e.selecao = nil }
+        .onTapGesture { e.soltarFoco(); e.trilhaAtiva = trilha.id; e.selecao = nil; e.tituloSel = nil }
         .contextMenu {
             Button("Nova trilha de vídeo") { e.novaTrilha(.video, perto: trilha.id) }
             Button("Nova trilha de áudio") { e.novaTrilha(.audio, perto: trilha.id) }
@@ -169,7 +172,7 @@ struct Faixa: View {
             Rectangle().fill(e.trilhaAtiva == trilha.id ? Color.accentColor.opacity(0.05) : Color.clear)
                 .contentShape(Rectangle())
                 .onTapGesture(coordinateSpace: .named("faixa")) { p in
-                    e.soltarFoco(); e.trilhaAtiva = trilha.id; e.selecao = nil
+                    e.soltarFoco(); e.trilhaAtiva = trilha.id; e.selecao = nil; e.tituloSel = nil
                     e.player.pause(); e.irPara(Double(p.x) / e.zoom)
                 }
                 .gesture(arrasteLaco(e))
@@ -200,6 +203,7 @@ struct Faixa: View {
             Divider()
             MenuMarcadores(aqui: mouse.v)
             Divider()
+            Menu("Novo título") { MenuTitulos() }
             MenuLegendas()
         }
         .overlay(alignment: .bottom) { Divider() }
