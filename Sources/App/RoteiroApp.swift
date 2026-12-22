@@ -69,7 +69,7 @@ extension Estado {
     func abrirRoteiro(em c: String? = nil) {
         irNoRoteiro = c ?? selecao
         if let w = janelaRoteiro { w.makeKeyAndOrderFront(nil); return }
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1290, height: 720), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1380, height: 720), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         w.title = "Roteiro"
         w.identifier = NSUserInterfaceItemIdentifier("revisao-roteiro")
         w.isReleasedWhenClosed = false
@@ -112,6 +112,7 @@ struct Roteiro: View {
                 Picker("Qualidade", selection: $tomadas) { Text("Melhor (3 tomadas)").tag(3); Text("Rascunho (1 tomada)").tag(1) }.fixedSize()
                     .help("Com 3 tomadas, o app grava cada frase três vezes e fica com a melhor")
                 BotaoRascunho()
+                if linhas.contains(where: { tipoMidia($0.arquivo) == .imagem }) { BotaoAnimarTodos() }
                 if e.temSlides { Button { e.atualizarSlides() } label: { Label("Atualizar slides…", systemImage: "arrow.triangle.2.circlepath") }.fixedSize().disabled(e.narrando != nil).help("Corrigiu o PowerPoint? Troca as imagens e mantém os textos e as vozes") }
                 HStack(spacing: 4) {
                     Button { e.desfazerUltima() } label: { Image(systemName: "arrow.uturn.backward") }.help("Desfazer (⌘Z). O que a IA escreveu de uma vez se desfaz de uma vez").disabled(!e.podeDesfazer || e.narrando != nil)
@@ -151,7 +152,7 @@ struct Roteiro: View {
                     .buttonStyle(.borderedProminent).disabled(fila.isEmpty || e.narrando != nil)
             }.padding(12)
         }
-        .frame(minWidth: 1250, minHeight: 420)
+        .frame(minWidth: 1340, minHeight: 420)
     }
 
     func rolar(_ r: ScrollViewProxy) {
@@ -207,6 +208,7 @@ struct LinhaRoteiro: View {
                         if tipoMidia(c.arquivo) == .imagem { Button { e.rascunhar([c.id]) } label: { Label("Escrever com IA", systemImage: "sparkles") }.disabled(e.narrando != nil).help("Um modelo deste Mac olha este slide e escreve um primeiro rascunho") }
                         Text("Sem texto: fica em silêncio por \(Roteiro.tempo(c.duracao)).").foregroundStyle(.secondary)
                     }
+                    if tipoMidia(c.arquivo) == .imagem { BotaoAnimar(c: c) }
                     Spacer()
                     if let n { MarcaRascunho(n: n) }
                 }.font(.caption)

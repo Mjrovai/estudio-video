@@ -187,3 +187,7 @@ Um texto preso a uma foto ou vídeo, ou solto a partir do cursor, vira voz (Omni
 ## Apresentação com notas (22/12/2026)
 
 Arquivo → Importar apresentação (.pptx): cada slide visível vira uma imagem (LibreOffice com perfil próprio, ou o PDF de mesmo nome ao lado, se não for mais antigo) e as notas viram narrações por confirmar. A janela Roteiro mostra tudo em ordem para revisar e gerar; cada fala entra no projeto assim que fica pronta. Animações e vídeos dos slides não são importados.
+
+## Animação dos slides (22/12/2026)
+
+As partes de um slide entram quando a fala chega nelas, com contorno de destaque e uma bolinha que segue as setas. `formas.py` lê as formas do .pptx e as junta em blocos; um modelo local diz em que frase cada bloco é tratado (sem modelo, por palavras em comum). Cada passo fica preso a uma palavra da narração. O LibreOffice desenha o slide como está antes de cada passo; só o pedaço que muda é guardado (`midias/animacao-*.png`) e se desfaz quando o passo chega. Se a ordem muda, os pedaços são refeitos. Véus transparentes ficam sempre à vista. Slides que não combinam com o PowerPoint, ou imagens soltas, aceitam áreas marcadas à mão. As animações do próprio PowerPoint não são lidas.

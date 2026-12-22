@@ -39,6 +39,10 @@ final class Estado: ObservableObject {
     @Published var revisao = ("", "")          // línguas da janela de revisão: original e tradução
     var janelaRevisao: NSWindow?
     var janelaRoteiro: NSWindow?
+    var janelaAnimacao: NSWindow?
+    @Published var animando: String?         // clipe na janela Animação
+    @Published var folhas: (String, [FolhaSlide])?   // partes dos slides do PowerPoint do projeto
+    var completando: Task<Void, Never>?
     @Published var telaInicio = false
     @Published var irNoRoteiro: String?      // imagem que o Roteiro deve mostrar
     @Published var semNarrar = Set<String>()   // narrações desmarcadas no Roteiro
@@ -179,6 +183,7 @@ final class Estado: ObservableObject {
     func remontar() {
         remontagem?.cancel()
         let p = projeto, pasta = pasta
+        conferirAnimacoes()
         remontagem = Task {
             try? await Task.sleep(for: .milliseconds(120))
             if Task.isCancelled { return }

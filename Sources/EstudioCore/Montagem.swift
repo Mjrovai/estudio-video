@@ -40,6 +40,7 @@ public enum Montador {
         let tamanho: CGSize
         let transformacao: CGAffineTransform
         let foto: FotoNaTela?       // foto que se move ou preenche a tela
+        var animacao: AnimacaoPronta? = nil
         let entraPorFusao: Double   // sobreposição com o clipe anterior da mesma trilha (vídeo)
     }
 
@@ -78,6 +79,16 @@ public enum Montador {
             c.fotoSolta ? Imagens.tamanho(u).map { FotoNaTela(foto: $0, tela: CGSize(width: p.formato.largura, height: p.formato.altura), preencher: c.preencher) } : nil
         }
 
+        func animacao(_ c: Clipe, _ tam: CGSize) -> AnimacaoPronta? {
+            guard tipoMidia(c.arquivo) == .imagem, c.animacao?.passos.isEmpty == false else { return nil }
+            var q = CGRect(origin: .zero, size: tam)
+            if !c.fotoSolta, c.pip == nil, let s = Imagens.tamanho(p.url(de: c, pasta: pasta)) {
+                let k = min(tam.width / s.width, tam.height / s.height)
+                q = CGRect(x: (tam.width - s.width * k) / 2, y: (tam.height - s.height * k) / 2, width: s.width * k, height: s.height * k)
+            }
+            return AnimacaoPronta(c, instantes: p.instantes(c), quadro: q, altura: tam.height, pasta: pasta)
+        }
+
         var naImagem: [ClipeNaRaia] = []
         var rampas: [(AVMutableAudioMixInputParameters, [(Double, Double, Float, Float)])] = []
         var faixasSom: [AVMutableCompositionTrack] = []
@@ -104,7 +115,7 @@ public enum Montador {
                     try raiasV[raia!].0.insertTimeRange(faixa, of: fv, at: onde)
                     raiasV[raia!].1 = c.fim
                     let (tam, tf) = try await fv.load(.naturalSize, .preferredTransform)
-                    naImagem.append(ClipeNaRaia(clipe: c, ordem: ti, faixa: raiasV[raia!].0, tamanho: tam, transformacao: tf, foto: foto(c, p.url(de: c, pasta: pasta)),
+                    naImagem.append(ClipeNaRaia(clipe: c, ordem: ti, faixa: raiasV[raia!].0, tamanho: tam, transformacao: tf, foto: foto(c, p.url(de: c, pasta: pasta)), animacao: animacao(c, tam),
                                                 entraPorFusao: max(0, fimAnterior - c.inicio)))
                     fimAnterior = max(fimAnterior, c.fim)
                     if tr.muda { continue }
@@ -219,7 +230,7 @@ public enum Montador {
         let ps = pontos.sorted()
         var lista: [AVVideoCompositionInstructionProtocol] = []
         var cursor = CMTime.zero
-        let comPip = clipes.contains { $0.clipe.pip != nil }
+        let comPip = clipes.contains { $0.clipe.pip != nil || $0.animacao != nil }
         for i in 0..<(ps.count - 1) {
             let a = ps[i], b = ps[i + 1]
             let fimT = i == ps.count - 2 ? tempo(duracao) : tempo(b)
@@ -238,7 +249,7 @@ public enum Montador {
             if comPip {
                 lista.append(InstrucaoComposta(trecho, visiveis.map { r in
                     let (ta, tb, quadro) = lugares(r, render, a, b)
-                    return CamadaVideo(faixa: r.faixa.trackID, ta: ta, tb: tb, oa: opacidade(r, a), ob: opacidade(r, b), pip: quadro.map { (r.clipe.pip!, $0) })
+                    return CamadaVideo(faixa: r.faixa.trackID, ta: ta, tb: tb, oa: opacidade(r, a), ob: opacidade(r, b), pip: quadro.map { (r.clipe.pip!, $0) }, animacao: r.animacao)
                 }))
                 cursor = fimT; continue
             }

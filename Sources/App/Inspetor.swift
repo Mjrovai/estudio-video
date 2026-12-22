@@ -45,6 +45,7 @@ struct Inspetor: View {
             Divider()
             PainelPip(i: i, j: j)
             if tipoMidia(c.arquivo) == .imagem && c.pip == nil { PainelFoto(i: i, j: j) }
+            if tipoMidia(c.arquivo) == .imagem { Divider(); Text("Animação").font(.subheadline.bold()); BotaoAnimar(c: c) }
         }
         Divider()
         Text(tr.tipo == .video ? (c.pip == nil ? "Entrada e saída pelo preto" : "Entrada e saída suaves") : "Volume").font(.subheadline.bold())

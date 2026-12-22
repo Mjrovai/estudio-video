@@ -75,11 +75,14 @@ extension Estado {
                 try fm.copyItem(at: it.slide.imagem, to: d); img[it.id] = caminho(d)
             }
             var r = Projeto.Atualizado()
+            let antes = Dictionary(projeto.trilhas.flatMap(\.clipes).filter { $0.animacao != nil }.map { ($0.id, $0.arquivo) }, uniquingKeysWith: { a, _ in a })
             mudar { p in
                 r = p.atualizar(s.plano, imagem: img, tirar: tirar, voz: Voz.todas.first { $0.idiomas.contains(s.lingua) }?.id ?? "rovai", lingua: s.lingua)
                 p.apresentacao = s.arquivo.path
             }
             fecharSlides()
+            let rever = projeto.trilhas.flatMap(\.clipes).filter { c in antes[c.id].map { $0 != c.arquivo } ?? false }.map(\.id)
+            if !rever.isEmpty { completando?.cancel(); completando = Task { await reverAnimacoes(rever, s.arquivo) } }
             func q(_ n: Int, _ um: String, _ varios: String) -> String? { n == 0 ? nil : n == 1 ? "1 \(um)" : "\(n) \(varios)" }
             let partes = [q(r.trocadas, "imagem trocada", "imagens trocadas"), q(r.novos, "slide novo", "slides novos"), q(r.tirados, "slide tirado", "slides tirados"), q(r.textos, "texto atualizado", "textos atualizados")].compactMap { $0 }
             mensagem = "Slides atualizados" + (partes.isEmpty ? "" : ": " + partes.joined(separator: ", ")) + "." + (r.porConferir > 0 ? " Confira os textos marcados com “O slide mudou”." : "")

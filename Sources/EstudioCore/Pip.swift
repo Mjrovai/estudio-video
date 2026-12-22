@@ -35,6 +35,7 @@ struct CamadaVideo {
     let ta: CGAffineTransform, tb: CGAffineTransform
     let oa: Float, ob: Float
     var pip: (Pip, CGRect)?
+    var animacao: AnimacaoPronta? = nil
 }
 
 final class InstrucaoComposta: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
@@ -46,12 +47,12 @@ final class InstrucaoComposta: NSObject, AVVideoCompositionInstructionProtocol, 
     let camadas: [CamadaVideo]
     init(_ tr: CMTimeRange, _ c: [CamadaVideo]) {
         timeRange = tr; camadas = c
-        containsTweening = c.contains { $0.ta != $0.tb || $0.oa != $0.ob }
+        containsTweening = c.contains { $0.ta != $0.tb || $0.oa != $0.ob || $0.animacao != nil }
         requiredSourceTrackIDs = c.map { NSNumber(value: $0.faixa) }
     }
 }
 
-/// Junta as camadas com Core Image. Só entra em cena quando o projeto tem um PIP.
+/// Junta as camadas com Core Image. Só entra em cena quando o projeto tem um PIP ou um slide animado.
 final class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     // sem conversão de cor: as camadas se misturam como no montador do sistema
     private let ctx = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false])
@@ -78,7 +79,8 @@ final class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable {
                 // o AVFoundation conta do alto; o Core Image, de baixo
                 let hs = CGFloat(CVPixelBufferGetHeight(pb))
                 let m = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: hs).concatenating(t).concatenating(CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: H))
-                let fonte = CIImage(cvPixelBuffer: pb, options: [.colorSpace: NSNull()])
+                var fonte = CIImage(cvPixelBuffer: pb, options: [.colorSpace: NSNull()])
+                if let a = c.animacao { fonte = a.desenhar(sobre: fonte, p.compositionTime.seconds).cropped(to: fonte.extent) }
                 var camada: CIImage
                 if let (pip, q) = c.pip {
                     let r = CGRect(x: q.minX, y: H - q.maxY, width: q.width, height: q.height), raio = pip.raio(q)

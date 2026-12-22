@@ -17,6 +17,8 @@ public struct Narracao: Codable, Equatable, Identifiable, Sendable {
     public var som: String?
     public var legendas: [String] = []
     public var gerado: String?
+    /// Começo de cada palavra dentro do som, para as animações.
+    public var tempos: [Double]?
     /// Frases em que o Whisper ouviu outra coisa.
     public var duvida: String?
     /// Texto escrito pela IA que ninguém revisou ainda.
@@ -242,7 +244,7 @@ extension Projeto {
         if trilhas[i!].clipes.contains(where: { $0.inicio < s.fim - 0.02 && $0.fim > s.inicio + 0.02 }) { avisos.append("A fala ficou por cima de outra na trilha \(trilhas[i!].nome).") }
         if trilhas[i!].muda { avisos.append("A trilha \(trilhas[i!].nome) está muda.") }
         trilhas[i!].clipes.append(s)
-        n.som = s.id; n.gerado = assinatura; n.duvida = f.duvida; n.inicio = t
+        n.som = s.id; n.gerado = assinatura; n.duvida = f.duvida; n.inicio = t; n.tempos = Projeto.alinhar(Projeto.palavras(n.texto), f.palavras)
         if n.comLegenda {
             var ls = Transcricao.montar(f.palavras)
             for j in ls.indices { ls[j].inicio += t; ls[j].fim += t }
@@ -259,12 +261,28 @@ extension Projeto {
         return avisos
     }
 
+    /// O começo de cada palavra do texto. O que a voz diz pode vir partido de outro jeito ("44%" e "44", "%").
+    static func alinhar(_ ps: [String], _ f: [Palavra]) -> [Double]? {
+        let q = f.filter { !chave($0.texto).isEmpty }
+        guard !ps.isEmpty, !q.isEmpty else { return nil }
+        if q.count == ps.count { return q.map(\.inicio) }
+        // pela quantidade de letras já ditas
+        let total = Double(q.reduce(0) { $0 + chave($1.texto).count }), meu = Double(ps.reduce(0) { $0 + chave($1).count })
+        var r: [Double] = [], x = 0.0, j = 0, y = 0.0
+        for p in ps {
+            let alvo = x / meu * total
+            while j + 1 < q.count, y + Double(chave(q[j].texto).count) <= alvo + 0.5 { y += Double(chave(q[j].texto).count); j += 1 }
+            r.append(q[j].inicio); x += Double(chave(p).count)
+        }
+        return r
+    }
+
     /// Tira o som e as legendas de uma narração.
     public mutating func tirarVoz(_ n: inout Narracao) {
         let som = n.som, ls = Set(n.legendas)
         if som != nil { for i in trilhas.indices { trilhas[i].clipes.removeAll { $0.id == som } } }
         if !ls.isEmpty { for l in legendas.indices { legendas[l].itens.removeAll { ls.contains($0.id) } } }
-        n.som = nil; n.legendas = []; n.gerado = nil; n.duvida = nil
+        n.som = nil; n.legendas = []; n.gerado = nil; n.duvida = nil; n.tempos = nil
     }
 
     /// Aumenta um clipe e empurra o que começa depois dele, em todas as trilhas. O que já estava tocando (uma música) continua sem corte.

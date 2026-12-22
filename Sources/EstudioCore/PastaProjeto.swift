@@ -36,7 +36,7 @@ public enum PastaProjeto {
         for d in ["midias", "legendas", "videos"] { try fm.createDirectory(at: nova.appendingPathComponent(d), withIntermediateDirectories: true) }
         let base = nova.standardizedFileURL.path + "/", dir = nova.appendingPathComponent("midias")
         var r = Resultado(projeto: p, troca: [:], copiadas: 0, faltam: [])
-        for a in p.todasAsMidias {
+        for a in p.todasAsMidias + p.fundosDeAnimacao {
             let o = Projeto.url(a, pasta: antiga).standardizedFileURL
             var novo = o.path
             if o.path.hasPrefix(base) { novo = String(o.path.dropFirst(base.count)) }
@@ -78,6 +78,7 @@ extension Projeto {
     public mutating func trocar(_ t: [String: String]) {
         if t.isEmpty { return }
         midias = midias.map { t[$0] ?? $0 }
-        for i in trilhas.indices { for j in trilhas[i].clipes.indices { if let n = t[trilhas[i].clipes[j].arquivo] { trilhas[i].clipes[j].arquivo = n } } }
+        for i in trilhas.indices { for j in trilhas[i].clipes.indices { if let n = t[trilhas[i].clipes[j].arquivo] { trilhas[i].clipes[j].arquivo = n }
+            for k in (trilhas[i].clipes[j].animacao?.passos ?? []).indices { if let f = trilhas[i].clipes[j].animacao!.passos[k].fundo, let n = t[f] { trilhas[i].clipes[j].animacao!.passos[k].fundo = n } } } }
     }
 }

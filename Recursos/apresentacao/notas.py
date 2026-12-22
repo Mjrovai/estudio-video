@@ -41,4 +41,5 @@ def main():
     print(json.dumps(r, ensure_ascii=False))
 
 
-main()
+if __name__ == "__main__":
+    main()
