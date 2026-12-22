@@ -202,9 +202,10 @@ public enum Limpeza {
                 juntos[juntos.count - 1] = (u.0, max(u.1, x.1), serio ? x.2 : u.2, serio ? x.3 : u.3)
             } else { juntos.append(x) }
         }
+        // técnico e conversa levam aviso: o modelo confunde demonstração com problema
         return juntos.compactMap { d, e, m, n in
             let (x, y) = limites(ps, fs[d].lowerBound, fs[e].upperBound - 1)
-            return y - x >= (m == .pessoal ? 0.3 : 4) ? Corte(x, y, m, nota: n, atencao: m == .tecnico || m == .conversa)   // o modelo confunde demonstração com problema : nil
+            return y - x >= (m == .pessoal ? 0.3 : 4) ? Corte(x, y, m, nota: n, atencao: m == .tecnico || m == .conversa) : nil
         }
     }
 
