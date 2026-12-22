@@ -10,8 +10,10 @@ final class Estado: ObservableObject {
     @Published var projeto: Projeto
     @Published var url: URL?
     @Published var selecao: String? {          // id do clipe selecionado
-        didSet { if selecao != nil { legendaSel = nil } }
+        didSet { if selecao != nil { legendaSel = nil }; selecoes = selecao.map { [$0] } ?? [] }
     }
+    @Published var selecoes: Set<String> = []  // todos os clipes selecionados (inclui o principal, `selecao`)
+    @Published var laco: CGRect?               // retângulo de seleção sendo desenhado
     @Published var legendaSel: String? {       // id da legenda selecionada
         didSet { if legendaSel != nil { selecao = nil } }
     }
@@ -31,6 +33,7 @@ final class Estado: ObservableObject {
     private var desfazer: [Projeto] = []
     private var refazer: [Projeto] = []
     private var remontagem: Task<Void, Never>?
+    private var erroMontagem: String?
     private var observador: Any?
 
     init() {
@@ -46,6 +49,9 @@ final class Estado: ObservableObject {
                 if self.player.rate != 0 { self.cabeca = t.seconds }
                 self.tocando = self.player.rate != 0
             }
+        }
+        NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tocando = false }
         }
     }
 
@@ -72,6 +78,7 @@ final class Estado: ObservableObject {
             case ([.command, .option], "b"): self.separarSom()
             case ([.command], "t"): self.fusaoComAnterior(0.5)
             case ([.command], "d"): self.duplicar()
+            case ([.command], "a"): self.selecionarTudo()
             case ([.option], "/"), ([.option], "÷"): self.aparar()
             case ([.option], _) where ev.keyCode == 123: self.irMarcador(proximo: false)   // ⌥←
             case ([.option], _) where ev.keyCode == 124: self.irMarcador(proximo: true)    // ⌥→
@@ -112,7 +119,7 @@ final class Estado: ObservableObject {
     func mudar(_ f: (inout Projeto) -> Void) {
         desfazer.append(projeto); refazer.removeAll()
         if desfazer.count > 200 { desfazer.removeFirst() }
-        edicaoTexto = nil
+        edicaoTexto = nil; mensagem = nil
         f(&projeto); modificado = true; remontar()
     }
 
@@ -152,9 +159,10 @@ final class Estado: ObservableObject {
                 player.replaceCurrentItem(with: item)
                 await player.seek(to: CMTime(seconds: cabeca, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
                 if taxa != 0 { player.rate = taxa }
-                mensagem = nil
+                if let m = erroMontagem, mensagem == m { mensagem = nil }   // só tira o erro que já foi resolvido
+                erroMontagem = nil
             } catch {
-                mensagem = error.localizedDescription
+                erroMontagem = error.localizedDescription; mensagem = erroMontagem
             }
         }
     }
@@ -198,6 +206,7 @@ final class Estado: ObservableObject {
     func conferirReforco() {
         let antes = VolumeNoPlayer.quadros
         VolumeNoPlayer.pico = 0
+        guard player.currentItem?.audioMix?.inputParameters.isEmpty == false else { return }   // projeto sem som: nada a conferir
         Task {
             try? await Task.sleep(for: .seconds(1.5))
             guard player.rate != 0 else { return }
@@ -251,44 +260,91 @@ final class Estado: ObservableObject {
 
     func apagarSelecao() {
         if legendaSel != nil { apagarLegenda(); return }
-        guard let (i, j) = clipeSelecionado else { mensagem = "Selecione um clipe para apagar."; return }
-        mudar { $0.trilhas[i].clipes.remove(at: j) }
+        let ids = selecoes
+        guard !grupo.isEmpty else { mensagem = "Selecione um clipe para apagar."; return }
+        mudar { p in for i in p.trilhas.indices { p.trilhas[i].clipes.removeAll { ids.contains($0.id) } } }
         selecao = nil
     }
 
+    // MARK: seleção em grupo
+
+    /// Os clipes selecionados, com a trilha de cada um, na ordem do tempo.
+    var grupo: [(trilha: Trilha, clipe: Clipe)] {
+        projeto.trilhas.flatMap { t in t.clipes.filter { selecoes.contains($0.id) }.map { (t, $0) } }.sorted { $0.1.inicio < $1.1.inicio }
+    }
+
+    /// Seleciona vários clipes; o principal é o que o inspetor e o cursor usam.
+    func selecionar(_ ids: Set<String>, principal: String? = nil) {
+        selecao = principal ?? projeto.trilhas.flatMap(\.clipes).filter { ids.contains($0.id) }.min { $0.inicio < $1.inicio }?.id
+        selecoes = ids
+    }
+
+    /// Torna um clipe o principal sem desfazer o grupo de que ele faz parte.
+    func focar(_ id: String) { if selecoes.contains(id) { selecionar(selecoes, principal: id) } else { selecao = id } }
+
+    /// Clique com ⌘ (põe ou tira do grupo) ou ⇧ (do clipe principal até este, na mesma trilha).
+    func clicar(_ id: String, trilha: Trilha, comando: Bool, shift: Bool) {
+        if shift, let a = trilha.clipes.first(where: { $0.id == selecao }), let b = trilha.clipes.first(where: { $0.id == id }) {
+            let r = min(a.inicio, b.inicio)...max(a.inicio, b.inicio)
+            selecionar(selecoes.union(trilha.clipes.filter { r.contains($0.inicio) }.map(\.id)), principal: a.id)
+        } else if comando || shift {
+            var s = selecoes
+            if s.contains(id) { s.remove(id); selecionar(s) } else { s.insert(id); selecionar(s, principal: id) }
+        } else { selecao = id }
+    }
+
+    /// Move clipes a partir dos inícios guardados no começo do arraste.
+    static func deslocar(_ p: inout Projeto, _ inicios: [String: Double], _ d: Double) {
+        for i in p.trilhas.indices { for j in p.trilhas[i].clipes.indices {
+            if let t = inicios[p.trilhas[i].clipes[j].id] { p.trilhas[i].clipes[j].inicio = max(0, t + d) }
+        } }
+    }
+
+    func selecionarTudo() { selecionar(Set(projeto.trilhas.flatMap(\.clipes).map(\.id))) }
+
     // MARK: recortar, copiar, colar e afins (como no iMovie)
 
-    private var transferencia: (tipo: TipoTrilha, clipe: Clipe)?
+    private var transferencia: [(trilha: Trilha, clipe: Clipe)] = []
 
     func copiar() {
-        guard let (i, j) = clipeSelecionado else { mensagem = "Selecione um clipe para copiar."; return }
-        transferencia = (projeto.trilhas[i].tipo, projeto.trilhas[i].clipes[j])
-        mensagem = "Copiado: \(projeto.trilhas[i].clipes[j].rotulo). ⌘V cola no cursor."
+        let g = grupo
+        guard !g.isEmpty else { mensagem = "Selecione um clipe para copiar."; return }
+        transferencia = g
+        mensagem = "Copiado: \(g.count == 1 ? g[0].clipe.rotulo : "\(g.count) clipes"). ⌘V cola no cursor."
     }
 
     func recortar() {
-        guard clipeSelecionado != nil else { mensagem = "Selecione um clipe para recortar."; return }
+        guard !grupo.isEmpty else { mensagem = "Selecione um clipe para recortar."; return }
         copiar(); apagarSelecao()
         mensagem = "Recortado. ⌘V cola no cursor."
     }
 
     /// Cola no cursor, na trilha ativa (ou na primeira trilha do mesmo tipo).
     func colar() {
-        guard let (tipo, c) = transferencia else { mensagem = "Nada copiado ainda."; return }
-        var novo = c; novo.id = UUID().uuidString; novo.inicio = cabeca
+        guard let t0 = transferencia.map(\.clipe.inicio).min() else { mensagem = "Nada copiado ainda."; return }
+        porCopias(transferencia, deslocar: cabeca - t0, naTrilhaAtiva: Set(transferencia.map(\.trilha.id)).count == 1)
+    }
+
+    /// Cópias dos clipes, mantendo a distância entre eles: na trilha ativa, ou cada um na trilha de onde veio.
+    private func porCopias(_ g: [(trilha: Trilha, clipe: Clipe)], deslocar d: Double, naTrilhaAtiva: Bool) {
+        var ids = Set<String>()
         mudar { p in
-            let i = p.trilhas.firstIndex { $0.id == trilhaAtiva && $0.tipo == tipo } ?? p.trilhas.firstIndex { $0.tipo == tipo }
-            if let i { p.trilhas[i].clipes.append(novo) } else { p.trilhas.append(Trilha(nome: tipo == .video ? "Vídeo" : "Áudio", tipo: tipo, clipes: [novo])) }
+            for (tr, c) in g {
+                var novo = c; novo.id = UUID().uuidString; novo.inicio = max(0, c.inicio + d); ids.insert(novo.id)
+                let ativa = naTrilhaAtiva ? p.trilhas.firstIndex { $0.id == trilhaAtiva && $0.tipo == tr.tipo } : nil
+                let i = ativa ?? p.trilhas.firstIndex { $0.id == tr.id } ?? p.trilhas.firstIndex { $0.tipo == tr.tipo }
+                if let i { p.trilhas[i].clipes.append(novo) }
+                else { p.trilhas.append(Trilha(nome: tr.tipo == .video ? "Vídeo" : "Áudio", tipo: tr.tipo, clipes: [novo])) }
+            }
         }
-        selecao = novo.id
+        selecionar(ids)
     }
 
     /// Duplica o clipe selecionado logo depois dele.
     func duplicar() {
-        guard let (i, j) = clipeSelecionado else { return }
-        var novo = projeto.trilhas[i].clipes[j]; novo.id = UUID().uuidString; novo.inicio = novo.fim
-        mudar { $0.trilhas[i].clipes.append(novo) }
-        selecao = novo.id
+        let g = grupo
+        guard let a = g.map(\.clipe.inicio).min(), let b = g.map(\.clipe.fim).max() else { return }
+        porCopias(g, deslocar: b - a, naTrilhaAtiva: false)
     }
 
     /// Aparar até o cursor: tira do clipe o lado mais curto até o cursor (o começo ou o fim).
@@ -320,15 +376,55 @@ final class Estado: ObservableObject {
         selecao = som.id
     }
 
-    /// Fusão: estende o clipe anterior da mesma trilha por cima do começo deste.
+    /// Sobreposição (fusão) de um clipe de vídeo com o anterior da mesma trilha, em segundos.
+    static func fusao(_ tr: Trilha, _ c: Clipe) -> Double {
+        guard let a = anterior(tr, c) else { return 0 }
+        return max(0, min(a.fim, c.fim) - c.inicio)
+    }
+    /// O clipe que começa logo antes deste (mesmo que já se sobreponha a ele).
+    static func anterior(_ tr: Trilha, _ c: Clipe) -> Clipe? {
+        tr.clipes.filter { $0.id != c.id && $0.inicio < c.inicio - 0.001 }.max { $0.inicio < $1.inicio }
+    }
+
+    /// Fusão de d segundos com o clipe anterior, em cada clipe selecionado (0: corte seco).
+    /// O anterior é estendido por cima do começo deste; se o arquivo dele acabou, este é puxado um pouco para trás.
     func fusaoComAnterior(_ d: Double) {
-        guard let (i, j) = clipeSelecionado else { return }
-        let c = projeto.trilhas[i].clipes[j]
-        guard let k = projeto.trilhas[i].clipes.indices.filter({ projeto.trilhas[i].clipes[$0].fim <= c.inicio + 0.01 && $0 != j })
-            .max(by: { projeto.trilhas[i].clipes[$0].fim < projeto.trilhas[i].clipes[$1].fim }) else {
-            mensagem = "Não há clipe antes deste na trilha."; return
+        let g = grupo.filter { $0.trilha.tipo == .video }
+        guard !g.isEmpty else { mensagem = "Selecione um clipe de vídeo ou imagem (o segundo dos dois) para fazer a fusão."; return }
+        Task {
+            // quanto cada arquivo tem para dar
+            var total: [String: Double] = [:]
+            for (tr, _) in g { for c in tr.clipes where total[c.arquivo] == nil {
+                total[c.arquivo] = tipoMidia(c.arquivo) == .imagem ? Imagens.duracaoMaxima : await duracao(c.arquivo)
+            } }
+            var feitas = 0, semSobra = 0
+            mudar { p in
+                for (tr, sel) in g {
+                    guard let i = p.trilhas.firstIndex(where: { $0.id == tr.id }), let j = p.trilhas[i].clipes.firstIndex(where: { $0.id == sel.id }),
+                          let ant = Estado.anterior(p.trilhas[i], p.trilhas[i].clipes[j]),
+                          let k = p.trilhas[i].clipes.firstIndex(where: { $0.id == ant.id }) else { continue }
+                    var c = p.trilhas[i].clipes[j], a = ant
+                    let quer = min(d, c.duracao)
+                    a.duracao = min(c.inicio + quer - a.inicio, (total[a.arquivo] ?? .infinity) - a.de)
+                    var falta = c.inicio + quer - a.fim
+                    if falta > 0.01 {
+                        // o arquivo do anterior acabou: usa o que foi aparado do começo deste (imagem: sempre há)
+                        let puxa = tipoMidia(c.arquivo) == .imagem ? falta : min(falta, c.de)
+                        c.inicio -= puxa; c.duracao += puxa
+                        if tipoMidia(c.arquivo) != .imagem { c.de -= puxa }
+                        falta -= puxa
+                    }
+                    p.trilhas[i].clipes[j] = c; p.trilhas[i].clipes[k] = a
+                    if falta > 0.01 { semSobra += 1 } else { feitas += 1 }
+                }
+            }
+            if semSobra > 0 { mensagem = "Falta imagem para a fusão: apare um pouco o fim do clipe anterior ou o começo deste, e encoste os dois." }
+            else if feitas == 0 { mensagem = "Não há clipe antes deste na trilha." }
+            else {
+                let nome = d == 0 ? "Corte seco" : String(format: "Fusão de %.1f s", d).replacingOccurrences(of: ".", with: ",")
+                mensagem = feitas == 1 ? "\(nome) com o clipe anterior." : "\(nome) em \(feitas) clipes."
+            }
         }
-        mudar { p in p.trilhas[i].clipes[k].duracao = c.inicio + d - p.trilhas[i].clipes[k].inicio }
     }
 
     func adicionarTrilha(_ tipo: TipoTrilha) {
@@ -407,9 +503,10 @@ final class Estado: ObservableObject {
         let tm = tipoMidia(arquivo)
         let precisa: TipoTrilha = tm == .som || (tm == .video && temImagemCache[arquivo] == false) ? .audio : .video
         var destino = id.flatMap { i in projeto.trilhas.first { $0.id == i } }
+        var aviso: String?
         if let tr = destino, tr.tipo != precisa {
-            if tr.tipo == .audio && tm == .video { mensagem = "Vídeo numa trilha de áudio: entrou só o som dele." }
-            else { mensagem = precisa == .video ? "Imagem e vídeo vão numa trilha de vídeo: criei uma." : "Som vai numa trilha de áudio: criei uma."; destino = nil }
+            if tr.tipo == .audio && tm == .video { aviso = "Vídeo numa trilha de áudio: entrou só o som dele." }
+            else { aviso = precisa == .video ? "Imagem e vídeo vão numa trilha de vídeo: criei uma." : "Som vai numa trilha de áudio: criei uma."; destino = nil }
         }
         let c = Clipe(arquivo: arquivo, inicio: max(0, t), duracao: d)
         let ondeID = destino?.id
@@ -423,6 +520,7 @@ final class Estado: ObservableObject {
                 if precisa == .video { p.trilhas.insert(tr, at: 0) } else { p.trilhas.append(tr) }
             }
         }
+        if let aviso { mensagem = aviso }
         trilhaAtiva = ondeID ?? nova.id
         selecao = c.id
     }

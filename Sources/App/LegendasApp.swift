@@ -229,7 +229,17 @@ struct BlocoLegenda: View {
             e.soltarFoco(); e.legendaSel = legenda.id; e.player.pause(); e.irPara(Double(p.x) / e.zoom)
         }
         .help("\(legenda.texto)\n\(relogio(legenda.inicio)) – \(relogio(legenda.fim))")
+        .overlay(alignment: .topLeading) {
+            if legenda.posicao == .alto, w > 16 {
+                Image(systemName: "arrow.up.to.line").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                    .padding(2).background(Color.black.opacity(0.6)).clipShape(RoundedRectangle(cornerRadius: 3))
+                    .offset(x: CGFloat(legenda.fim * e.zoom) - 17, y: alturaTrilha - 19).allowsHitTesting(false)
+            }
+        }
         .contextMenu {
+            Button(legenda.posicao == .alto ? "Pôr embaixo da tela" : "Pôr no alto da tela") {
+                e.mudarLegenda(legenda.id) { $0.posicao = $0.posicao == .alto ? .baixo : .alto }
+            }
             Button("Apagar legenda") { e.legendaSel = legenda.id; e.apagarLegenda() }
             Divider()
             MenuLegendas()
@@ -279,12 +289,12 @@ struct BlocoLegenda: View {
 /// A legenda do cursor desenhada por cima do player, igual à do vídeo exportado.
 struct SobreLegenda: View {
     @EnvironmentObject var e: Estado
-    @StateObject private var cache = Guarda<(String, CGImage)?>(nil)
+    @StateObject private var cache = Guarda<(String, PosicaoLegenda, CGImage)?>(nil)
 
     var body: some View {
-        let texto = e.legendasVistas?.legenda(em: e.cabeca)?.texto
+        let atual = e.legendasVistas?.legenda(em: e.cabeca)
         GeometryReader { g in
-            if let texto, let img = imagem(texto) {
+            if let atual, let img = imagem(atual.texto, atual.posicao) {
                 let f = e.projeto.formato
                 let escala = min(g.size.width / CGFloat(f.largura), g.size.height / CGFloat(f.altura))
                 let w = CGFloat(f.largura) * escala, h = CGFloat(f.altura) * escala
@@ -295,10 +305,10 @@ struct SobreLegenda: View {
         .allowsHitTesting(false)
     }
 
-    func imagem(_ texto: String) -> CGImage? {
-        if let c = cache.v, c.0 == texto { return c.1 }
-        guard let img = DesenhoLegenda.imagem(texto, largura: e.projeto.formato.largura, altura: e.projeto.formato.altura) else { return nil }
-        DispatchQueue.main.async { cache.v = (texto, img) }
+    func imagem(_ texto: String, _ pos: PosicaoLegenda) -> CGImage? {
+        if let c = cache.v, c.0 == texto, c.1 == pos { return c.2 }
+        guard let img = DesenhoLegenda.imagem(texto, posicao: pos, largura: e.projeto.formato.largura, altura: e.projeto.formato.altura) else { return nil }
+        DispatchQueue.main.async { cache.v = (texto, pos, img) }
         return img
     }
 }
@@ -318,6 +328,10 @@ struct PainelLegenda: View {
             .frame(height: 70)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
         Text("Até duas linhas. Enter quebra a linha.").font(.caption).foregroundStyle(.secondary)
+        Picker("Posição", selection: Binding(get: { x.posicao }, set: { v in e.mudarLegenda(x.id) { $0.posicao = v } })) {
+            Text("Embaixo").tag(PosicaoLegenda.baixo)
+            Text("No alto").tag(PosicaoLegenda.alto)
+        }.pickerStyle(.segmented)
         Divider()
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
             GridRow { Text("Início").foregroundStyle(.secondary); CampoSegundos(valor: x.inicio) { v in e.mudarLegenda(x.id) { $0.inicio = max(0, min(v, $0.fim - 0.2)) } } }

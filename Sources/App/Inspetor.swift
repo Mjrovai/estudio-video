@@ -10,6 +10,8 @@ struct Inspetor: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let (l, i) = e.legendaSelecionada {
                     PainelLegenda(l: l, i: i)
+                } else if e.grupo.count > 1 {
+                    painelGrupo()
                 } else if let (i, j) = e.clipeSelecionado {
                     painelClipe(i, j)
                 } else {
@@ -43,11 +45,10 @@ struct Inspetor: View {
         if tr.tipo == .video {
             Divider()
             Text("Transição").font(.subheadline.bold())
-            HStack {
-                Button("Fusão 0,5 s") { e.fusaoComAnterior(0.5) }
-                Button("1 s") { e.fusaoComAnterior(1) }
-                Button("Corte seco") { e.fusaoComAnterior(0) }
-            }
+            let f = Estado.fusao(tr, c)
+            Text(Estado.anterior(tr, c) == nil ? "Não há clipe antes deste."
+                 : f > 0.01 ? String(format: "Agora: fusão de %.1f s com o clipe anterior.", f) : "Agora: corte seco com o clipe anterior.").font(.caption)
+            botoesFusao().disabled(Estado.anterior(tr, c) == nil)
             Text("A fusão estende o clipe anterior por cima do começo deste.").font(.caption).foregroundStyle(.secondary)
         }
         Divider()
@@ -59,6 +60,31 @@ struct Inspetor: View {
         }
         HStack {
             Button("Dividir em dois no cursor") { e.cortarNoCursor() }
+            Button("Apagar", role: .destructive) { e.apagarSelecao() }
+        }
+    }
+
+    func botoesFusao() -> some View {
+        HStack {
+            Button("Fusão 0,5 s") { e.fusaoComAnterior(0.5) }
+            Button("1 s") { e.fusaoComAnterior(1) }
+            Button("Corte seco") { e.fusaoComAnterior(0) }
+        }
+    }
+
+    @ViewBuilder func painelGrupo() -> some View {
+        let g = e.grupo
+        Text("\(g.count) clipes selecionados").font(.headline)
+        Text("De \(relogio(g.first?.clipe.inicio ?? 0)) a \(relogio(g.map(\.clipe.fim).max() ?? 0))").font(.caption).foregroundStyle(.secondary)
+        Text("Arraste um deles para mover todos juntos. ⌘clique põe ou tira um clipe do grupo; Esc desfaz a seleção.").font(.caption).foregroundStyle(.secondary)
+        if g.contains(where: { $0.trilha.tipo == .video }) {
+            Divider()
+            Text("Transição de cada um com o anterior").font(.subheadline.bold())
+            botoesFusao()
+        }
+        Divider()
+        HStack {
+            Button("Duplicar") { e.duplicar() }
             Button("Apagar", role: .destructive) { e.apagarSelecao() }
         }
     }

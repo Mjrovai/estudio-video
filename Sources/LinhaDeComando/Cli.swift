@@ -75,6 +75,27 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 }
                 print(String(format: "reforço %.1f dB", m.reforcoDB))
                 for j in 0..<1000 where n[j] > 0 { print(String(format: "%3d-%3d s  %6.1f dB", j*5, j*5+5, 10*log10(soma[j]/Double(n[j]) + 1e-12))) }
+            case "ve-player":
+                // toca de verdade (mudo) a partir de T e mostra a cor do centro da imagem a cada 0,25 s, para conferir fusões no player
+                guard args.count >= 3, let t0 = Double(args[2]) else { uso() }
+                let m = try await Montador.montar(p, pasta: pasta)
+                let item = AVPlayerItem(asset: m.composicao); item.videoComposition = m.video
+                let vo = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+                item.add(vo)
+                let pl = AVPlayer(playerItem: item); pl.isMuted = true
+                await pl.seek(to: CMTime(seconds: t0, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                pl.play()
+                for _ in 0..<16 {
+                    try await Task.sleep(for: .milliseconds(250))
+                    let t = item.currentTime(); var real = CMTime.zero
+                    guard let pb = vo.copyPixelBuffer(forItemTime: t, itemTimeForDisplay: &real) else { print(String(format: "%.2f  sem quadro novo", t.seconds)); continue }
+                    CVPixelBufferLockBaseAddress(pb, .readOnly)
+                    let b = CVPixelBufferGetBaseAddress(pb)!.assumingMemoryBound(to: UInt8.self)
+                    let k = CVPixelBufferGetHeight(pb) / 2 * CVPixelBufferGetBytesPerRow(pb) + CVPixelBufferGetWidth(pb) / 2 * 4
+                    print(String(format: "%.2f  quadro %.2f  r%d g%d b%d", t.seconds, real.seconds, b[k + 2], b[k + 1], b[k]))
+                    CVPixelBufferUnlockBaseAddress(pb, .readOnly)
+                }
+                pl.pause()
             case "toca-mudo":
                 // Toca no AVPlayer com o som desligado e diz se o tap do reforço rodou.
                 let m = try await Montador.montar(p, pasta: pasta)

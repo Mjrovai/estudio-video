@@ -27,6 +27,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
         w.contentView = NSHostingView(rootView: JanelaPrincipal().environmentObject(estado))
         w.makeKeyAndOrderFront(nil); janelaTeste = w
         let espera = amb["ESTUDIO_ESPERA"].flatMap(Double.init) ?? 5
+        if amb["ESTUDIO_TESTE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarEdicao(estado, w) } }
         // ESTUDIO_EXPORTA=saida.mp4,en: escolhe a legenda no menu da janela de exportar e exporta em 720p
         if let x = amb["ESTUDIO_EXPORTA"]?.split(separator: ",").map(String.init), x.count == 2 {
             let (vista, menu) = estado.escolhaLegenda()
@@ -152,6 +153,7 @@ struct EstudioApp: App {
                 Button("Separar o som  (⌥⌘B)") { estado.separarSom() }
                 Button("Aparar até o cursor  (⌥/)") { estado.aparar() }
                 Button("Duplicar  (⌘D)") { estado.duplicar() }
+                Button("Selecionar todos os clipes  (⌘A)") { estado.selecionarTudo() }
                 Button("Apagar clipe  (Delete)") { estado.apagarSelecao() }.disabled(estado.selecao == nil)
                 Button("Fusão com o clipe anterior, 0,5 s  (⌘T)") { estado.fusaoComAnterior(0.5) }.disabled(estado.selecao == nil)
                 Divider()

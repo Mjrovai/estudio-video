@@ -83,7 +83,7 @@ public enum Exportador {
         var queimar: [(Double, Double, DesenhoLegenda.Mancha)] = []
         if let lg = proj.legendaQueimada, let ls = proj.legendas.first(where: { $0.lingua == lg }) {
             for l in ls.itens {
-                if let img = DesenhoLegenda.imagem(l.texto, largura: pre.largura, altura: pre.altura), let m = DesenhoLegenda.Mancha(img) {
+                if let img = DesenhoLegenda.imagem(l.texto, posicao: l.posicao, largura: pre.largura, altura: pre.altura), let m = DesenhoLegenda.Mancha(img) {
                     queimar.append((l.inicio, l.fim, m))
                 }
             }

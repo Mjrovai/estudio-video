@@ -61,11 +61,12 @@ func relogio(_ t: Double, fps: Int = 30) -> String {
 struct Transporte: View {
     @EnvironmentObject var e: Estado
     var body: some View {
+        VStack(spacing: 4) {
         HStack(spacing: 14) {
             Button { e.irPara(0) } label: { Image(systemName: "backward.end.fill") }.help("Início")
             Button { e.tocarPausar() } label: { Image(systemName: e.tocando ? "pause.fill" : "play.fill").frame(width: 18) }.help("Tocar ou pausar (espaço)")
             Text(relogio(e.cabeca, fps: e.projeto.formato.fps) + "  /  " + relogio(e.projeto.duracao, fps: e.projeto.formato.fps))
-                .font(.system(.body, design: .monospaced))
+                .font(.system(.body, design: .monospaced)).lineLimit(1).fixedSize()
             Divider().frame(height: 16)
             Button { e.cortarNoCursor() } label: { Label("Dividir", systemImage: "scissors") }.help("Dividir o clipe em dois, no ponto do cursor vermelho (⌘B)")
             Button { e.marcarNoCursor() } label: { Label("Marcar", systemImage: "flag") }.help("Pôr ou tirar um marcador no cursor (M). ⌥← e ⌥→ pulam entre marcadores")
@@ -74,14 +75,20 @@ struct Transporte: View {
             Button { e.desfazerUltima() } label: { Image(systemName: "arrow.uturn.backward") }.help("Desfazer (⌘Z)").disabled(!e.podeDesfazer)
             Button { e.zoom = max(e.zoom / 1.5, 1) } label: { Image(systemName: "minus.magnifyingglass") }.help("Afastar (−)")
             Button { e.zoom = min(e.zoom * 1.5, 400) } label: { Image(systemName: "plus.magnifyingglass") }.help("Aproximar (+)")
-            Spacer()
+            Spacer(minLength: 0)
+        }
+        // linha própria para o aviso: não espreme os botões nem corta o texto
+        HStack(spacing: 8) {
             if let f = e.exportando {
                 ProgressView(value: f).frame(width: 160)
                 Text("exportando \(Int(f * 100))%").font(.caption)
             } else if let m = e.mensagem {
-                Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Text(m).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(m)
                 Button { e.mensagem = nil } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary)
             }
+            Spacer(minLength: 0)
+        }
+        .frame(minHeight: 18)
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 12).padding(.vertical, 6)

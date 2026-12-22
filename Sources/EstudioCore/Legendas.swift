@@ -3,23 +3,28 @@ import CoreText
 import CoreVideo
 import Foundation
 
+public enum PosicaoLegenda: String, Codable, Sendable { case baixo, alto }
+
 /// Uma legenda: texto (até duas linhas) entre dois tempos da linha do tempo.
 public struct Legenda: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var inicio: Double
     public var fim: Double
     public var texto: String
+    /// Embaixo (o normal) ou no alto da tela, para não cobrir um texto da imagem.
+    public var posicao: PosicaoLegenda = .baixo
     public var duracao: Double { fim - inicio }
-    public init(id: String = UUID().uuidString, inicio: Double, fim: Double, texto: String) {
-        self.id = id; self.inicio = inicio; self.fim = fim; self.texto = texto
+    public init(id: String = UUID().uuidString, inicio: Double, fim: Double, texto: String, posicao: PosicaoLegenda = .baixo) {
+        self.id = id; self.inicio = inicio; self.fim = fim; self.texto = texto; self.posicao = posicao
     }
-    enum CodingKeys: String, CodingKey { case id, inicio, fim, texto }
+    enum CodingKeys: String, CodingKey { case id, inicio, fim, texto, posicao }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
         inicio = try c.decode(Double.self, forKey: .inicio)
         fim = try c.decode(Double.self, forKey: .fim)
         texto = try c.decode(String.self, forKey: .texto)
+        posicao = try c.decodeIfPresent(PosicaoLegenda.self, forKey: .posicao) ?? .baixo
     }
 }
 
@@ -47,7 +52,10 @@ public enum ArquivoLegenda {
             let partes = linhas[k].components(separatedBy: "-->")
             guard partes.count == 2, let a = tempo(partes[0]), let b = tempo(partes[1]) else { continue }
             let txt = linhas[(k + 1)...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            if !txt.isEmpty { r.append(Legenda(inicio: a, fim: b, texto: txt)) }
+            // VTT: "line:5%" depois dos tempos é a posição na tela
+            let linha = partes[1].components(separatedBy: "line:").dropFirst().first.flatMap { Double($0.prefix { $0.isNumber || $0 == "." }) }
+            let noAlto = partes[1].contains("%") && (linha ?? 100) < 50
+            if !txt.isEmpty { r.append(Legenda(inicio: a, fim: b, texto: txt, posicao: noAlto ? .alto : .baixo)) }
         }
         return r.sorted { $0.inicio < $1.inicio }
     }
@@ -75,7 +83,7 @@ public enum ArquivoLegenda {
 
     public static func vtt(_ itens: [Legenda]) -> String {
         "WEBVTT\n\n" + itens.sorted { $0.inicio < $1.inicio }.map { l in
-            "\(carimbo(l.inicio, virgula: false)) --> \(carimbo(l.fim, virgula: false))\n\(l.texto)\n"
+            "\(carimbo(l.inicio, virgula: false)) --> \(carimbo(l.fim, virgula: false))\(l.posicao == .alto ? " line:5%" : "")\n\(l.texto)\n"
         }.joined(separator: "\n")
     }
 
@@ -88,18 +96,18 @@ public enum ArquivoLegenda {
 }
 
 /// Desenho da legenda: o mesmo no preview e no vídeo exportado.
-/// Texto branco em negrito com contorno preto, centrado, a 7% da borda de baixo, até 80% da largura.
+/// Texto branco em negrito com contorno preto, centrado, a 7% da borda de baixo (ou de cima), até 80% da largura.
 public enum DesenhoLegenda {
 
     /// Imagem do quadro inteiro (fundo transparente) com a legenda desenhada.
-    public static func imagem(_ texto: String, largura: Int, altura: Int) -> CGImage? {
+    public static func imagem(_ texto: String, posicao: PosicaoLegenda = .baixo, largura: Int, altura: Int) -> CGImage? {
         guard let ctx = CGContext(data: nil, width: largura, height: altura, bitsPerComponent: 8, bytesPerRow: largura * 4,
                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        desenhar(texto, em: ctx, largura: CGFloat(largura), altura: CGFloat(altura))
+        desenhar(texto, posicao: posicao, em: ctx, largura: CGFloat(largura), altura: CGFloat(altura))
         return ctx.makeImage()
     }
 
-    static func desenhar(_ texto: String, em ctx: CGContext, largura W: CGFloat, altura H: CGFloat) {
+    static func desenhar(_ texto: String, posicao: PosicaoLegenda, em ctx: CGContext, largura W: CGFloat, altura H: CGFloat) {
         let tamanho = H * 0.046
         let fonte = CTFontCreateWithName("Helvetica Neue Bold" as CFString, tamanho, nil)
         let estilo = NSMutableParagraphStyleCompat.centrado()
@@ -119,7 +127,8 @@ public enum DesenhoLegenda {
         let corpo = texto_(CGColor(gray: 1, alpha: 1), contorno: 0)
         let fs = CTFramesetterCreateWithAttributedString(corpo)
         let medida = CTFramesetterSuggestFrameSizeWithConstraints(fs, CFRange(location: 0, length: 0), nil, CGSize(width: larguraMax, height: H), nil)
-        let caixa = CGRect(x: (W - larguraMax) / 2, y: H * 0.07, width: larguraMax, height: ceil(medida.height) + 2)
+        let alt = ceil(medida.height) + 2
+        let caixa = CGRect(x: (W - larguraMax) / 2, y: posicao == .alto ? H * 0.93 - alt : H * 0.07, width: larguraMax, height: alt)
         let caminho = CGPath(rect: caixa, transform: nil)
         // sombra suave, depois o contorno grosso preto, e o texto branco por cima
         ctx.saveGState()

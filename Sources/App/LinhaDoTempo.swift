@@ -63,7 +63,13 @@ struct LinhaDoTempo: View {
                             .frame(height: alturaCursor)
                             .offset(x: CGFloat(e.cabeca * e.zoom))
                             .allowsHitTesting(false)
+                        // retângulo de seleção
+                        if let r = e.laco {
+                            Rectangle().fill(Color.accentColor.opacity(0.15)).overlay(Rectangle().strokeBorder(Color.accentColor, lineWidth: 1))
+                                .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY).allowsHitTesting(false)
+                        }
                     }
+                    .coordinateSpace(name: "linha")
                     .frame(width: largura, alignment: .leading)
                 }
                 .scrollPosition($rolagem.v)
@@ -166,8 +172,16 @@ struct Faixa: View {
                     e.soltarFoco(); e.trilhaAtiva = trilha.id; e.selecao = nil
                     e.player.pause(); e.irPara(Double(p.x) / e.zoom)
                 }
+                .gesture(arrasteLaco(e))
             ForEach(trilha.clipes) { c in
                 ClipeVista(clipe: c, trilha: trilha)
+            }
+            // fusões: onde um clipe se sobrepõe ao anterior
+            if trilha.tipo == .video {
+                ForEach(trilha.clipes) { c in
+                    let f = Estado.fusao(trilha, c)
+                    if f > 0.01 { MarcaFusao(largura: CGFloat(f * e.zoom)).offset(x: CGFloat(c.inicio * e.zoom), y: 3) }
+                }
             }
         }
         .frame(width: largura, height: alturaTrilha)
@@ -233,6 +247,48 @@ struct ZonaTrilhaNova: View {
     }
 }
 
+/// Arrastar numa área vazia desenha um retângulo que seleciona os clipes que ele toca (⌘ ou ⇧: soma aos já selecionados).
+@MainActor func arrasteLaco(_ e: Estado) -> some Gesture {
+    DragGesture(minimumDistance: 4, coordinateSpace: .named("linha"))
+        .onChanged { g in
+            if e.laco == nil { e.soltarFoco() }
+            e.laco = CGRect(x: min(g.startLocation.x, g.location.x), y: min(g.startLocation.y, g.location.y),
+                            width: abs(g.translation.width), height: abs(g.translation.height))
+        }
+        .onEnded { _ in
+            guard let r = e.laco else { return }
+            e.laco = nil
+            let somar = !NSEvent.modifierFlags.intersection([.command, .shift]).isEmpty
+            e.selecionar(clipesNoLaco(e.projeto, r, zoom: e.zoom).union(somar ? e.selecoes : []))
+        }
+}
+
+/// Os clipes que um retângulo da linha do tempo toca.
+func clipesNoLaco(_ p: Projeto, _ r: CGRect, zoom: Double) -> Set<String> {
+    var ids = Set<String>()
+    for (i, t) in p.trilhas.enumerated() {
+        let y = alturaRegua + CGFloat(i) * alturaTrilha + 3
+        for c in t.clipes where r.intersects(CGRect(x: c.inicio * zoom, y: y, width: max(2, c.duracao * zoom), height: alturaTrilha - 6)) { ids.insert(c.id) }
+    }
+    return ids
+}
+
+/// Sinal de fusão sobre os dois clipes: um X claro no trecho em que um se mistura ao outro.
+struct MarcaFusao: View {
+    let largura: CGFloat
+    var body: some View {
+        Canvas { ctx, s in
+            ctx.fill(Path(CGRect(origin: .zero, size: s)), with: .color(.white.opacity(0.28)))
+            var p = Path()
+            p.move(to: .zero); p.addLine(to: CGPoint(x: s.width, y: s.height))
+            p.move(to: CGPoint(x: 0, y: s.height)); p.addLine(to: CGPoint(x: s.width, y: 0))
+            ctx.stroke(p, with: .color(.white), lineWidth: 1.5)
+        }
+        .frame(width: max(4, largura), height: alturaTrilha - 6)
+        .allowsHitTesting(false)
+    }
+}
+
 enum Pegada { case mover, pontaEsquerda, pontaDireita }
 
 struct ClipeVista: View {
@@ -240,10 +296,11 @@ struct ClipeVista: View {
     let clipe: Clipe
     let trilha: Trilha
     @StateObject private var original = Guarda<Clipe?>(nil)
+    @StateObject private var juntos = Guarda<[String: Double]>([:])   // início de cada clipe do grupo que se move
     @StateObject private var pegada = Guarda<Pegada>(.mover)
     @StateObject private var linhas = Guarda<Int>(0)     // quantas trilhas para cima (−) ou para baixo (+)
 
-    var selecionado: Bool { e.selecao == clipe.id }
+    var selecionado: Bool { e.selecoes.contains(clipe.id) }
     var cor: Color { trilha.tipo == .video ? Color(red: 0.30, green: 0.45, blue: 0.75) : Color(red: 0.25, green: 0.58, blue: 0.45) }
 
     var body: some View {
@@ -268,8 +325,10 @@ struct ClipeVista: View {
         .offset(x: CGFloat(clipe.inicio * e.zoom), y: 3 + CGFloat(linhas.v) * alturaTrilha)
         .gesture(arraste(w))
         .onTapGesture(coordinateSpace: .named("faixa")) { p in
-            e.soltarFoco(); e.selecao = clipe.id; e.trilhaAtiva = trilha.id
-            e.player.pause(); e.irPara(Double(p.x) / e.zoom)
+            let m = NSEvent.modifierFlags
+            e.soltarFoco(); e.trilhaAtiva = trilha.id
+            e.clicar(clipe.id, trilha: trilha, comando: m.contains(.command), shift: m.contains(.shift))
+            if m.intersection([.command, .shift]).isEmpty { e.player.pause(); e.irPara(Double(p.x) / e.zoom) }
         }
         .help("\(clipe.rotulo)\n\(relogio(clipe.inicio)) – \(relogio(clipe.fim))")
         .contextMenu { MenuClipe(clipe: clipe, trilha: trilha) }
@@ -282,11 +341,19 @@ struct ClipeVista: View {
                     original.v = clipe
                     let local = g.startLocation.x - CGFloat(clipe.inicio * e.zoom)   // onde, no clipe, o toque começou
                     pegada.v = local < 7 ? .pontaEsquerda : (local > w - 7 ? .pontaDireita : .mover)
-                    e.soltarFoco(); e.selecao = clipe.id; e.trilhaAtiva = trilha.id
+                    e.soltarFoco(); e.trilhaAtiva = trilha.id
+                    if pegada.v == .mover { e.focar(clipe.id) } else { e.selecao = clipe.id }
+                    juntos.v = e.selecoes.count > 1 ? Dictionary(uniqueKeysWithValues: e.grupo.map { ($0.clipe.id, $0.clipe.inicio) }) : [:]
                     e.comecarArraste()
                 }
                 guard let o = original.v else { return }
                 let dt = Double(g.translation.width) / e.zoom
+                if !juntos.v.isEmpty {
+                    // o grupo inteiro anda junto, sem passar do zero
+                    let passo = max(-(juntos.v.values.min() ?? 0), ima(o.inicio + dt, fim: o.duracao, trilha: trilha) - o.inicio)
+                    e.arrastar { p in Estado.deslocar(&p, juntos.v, passo) }
+                    return
+                }
                 if pegada.v == .mover {
                     // para outra trilha do mesmo tipo (ou para a faixa de trilha nova, embaixo de todas)
                     let i = e.projeto.trilhas.firstIndex { $0.id == trilha.id } ?? 0
@@ -317,7 +384,7 @@ struct ClipeVista: View {
                 }
             }
             .onEnded { _ in
-                original.v = nil
+                original.v = nil; juntos.v = [:]
                 let n = linhas.v
                 linhas.v = 0
                 e.arrastandoDe = nil
@@ -341,7 +408,7 @@ struct ClipeVista: View {
     /// Ímã: gruda no cursor e nas pontas dos outros clipes quando chega a 8 pixels.
     func ima(_ t: Double, fim d: Double, trilha: Trilha) -> Double {
         var alvos = [0, e.cabeca] + e.projeto.marcadores
-        for tr in e.projeto.trilhas { for c in tr.clipes where c.id != clipe.id { alvos.append(c.inicio); alvos.append(c.fim) } }
+        for tr in e.projeto.trilhas { for c in tr.clipes where c.id != clipe.id && juntos.v[c.id] == nil { alvos.append(c.inicio); alvos.append(c.fim) } }
         let tol = 8 / e.zoom
         for a in alvos {
             if abs(t - a) < tol { return a }
@@ -375,7 +442,7 @@ struct MenuClipe: View {
     @EnvironmentObject var e: Estado
     let clipe: Clipe
     let trilha: Trilha
-    func sel() { e.selecao = clipe.id; e.trilhaAtiva = trilha.id }
+    func sel() { e.focar(clipe.id); e.trilhaAtiva = trilha.id }
     var body: some View {
         Button(e.tocando ? "Pausar" : "Tocar") { e.tocarPausar() }.keyboardShortcut(.space, modifiers: [])
         Divider()

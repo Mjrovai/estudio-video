@@ -1,6 +1,7 @@
 import AppKit
 import EstudioCore
-import QuickLookThumbnailing
+import AVFoundation
+import ImageIO
 import SwiftUI
 
 /// A biblioteca de mídias (como a do iMovie): vídeos, imagens e sons do projeto.
@@ -154,9 +155,26 @@ struct ItemMidia: View {
         .task(id: arquivo) {
             _ = await e.duracao(arquivo)
             if tipoMidia(arquivo) != .som {
-                let pedido = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 208, height: 116), scale: 2, representationTypes: .thumbnail)
-                if let r = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: pedido) { miniatura.v = r.nsImage }
+                if let m = await Miniatura.fazer(url, tipo: tipoMidia(arquivo)) { miniatura.v = NSImage(cgImage: m, size: .zero) }
             }
         }
+    }
+}
+
+/// Miniaturas feitas pelo próprio app (ImageIO e AVFoundation), sem depender do serviço de miniaturas do sistema.
+enum Miniatura {
+    static func fazer(_ u: URL, tipo: TipoMidia) async -> CGImage? {
+        if tipo == .imagem {
+            return await Task.detached(priority: .utility) {
+                guard let f = CGImageSourceCreateWithURL(u as CFURL, nil) else { return nil }
+                return CGImageSourceCreateThumbnailAtIndex(f, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 420] as CFDictionary)
+            }.value
+        }
+        let a = AVURLAsset(url: u)
+        let d = (try? await a.load(.duration).seconds) ?? 0
+        let g = AVAssetImageGenerator(asset: a)
+        g.appliesPreferredTrackTransform = true; g.maximumSize = CGSize(width: 420, height: 420)
+        return try? await g.image(at: CMTime(seconds: d * 0.1, preferredTimescale: 600)).image
     }
 }
