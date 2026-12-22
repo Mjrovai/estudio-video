@@ -27,14 +27,19 @@ public enum Exportador {
         var proj = p
         proj.formato.largura = pre.largura; proj.formato.altura = pre.altura
         let m = try await Montador.montar(proj, pasta: pasta)
-        try? FileManager.default.removeItem(at: saida)
+        // grava numa pasta temporária do mesmo disco e só no fim põe o arquivo pronto no destino:
+        // nada pela metade (nem os ".sb-…" do AVAssetWriter) aparece ao lado do vídeo, e uma falha não apaga a versão anterior
+        let fm = FileManager.default
+        let temp = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: saida, create: true)
+        defer { try? fm.removeItem(at: temp) }
+        let parcial = temp.appendingPathComponent(saida.lastPathComponent)
 
         // um leitor para a imagem e outro para o som: com um só, o leitor e o gravador podem esperar um pelo outro para sempre
         let faixaTempo = CMTimeRange(start: .zero, duration: tempo(m.duracao))
         let leitorV = try AVAssetReader(asset: m.composicao); leitorV.timeRange = faixaTempo
         let leitorA = try AVAssetReader(asset: m.composicao); leitorA.timeRange = faixaTempo
         var leitores: [AVAssetReader] = []
-        let escritor = try AVAssetWriter(outputURL: saida, fileType: .mp4)
+        let escritor = try AVAssetWriter(outputURL: parcial, fileType: .mp4)
         escritor.shouldOptimizeForNetworkUse = true
 
         var pares: [(AVAssetReaderOutput, AVAssetWriterInput)] = []
@@ -126,6 +131,8 @@ public enum Exportador {
         if let ruim = leitores.first(where: { $0.status == .failed }) { escritor.cancelWriting(); throw ErroExportacao.falhou("Leitura: \(ruim.error?.localizedDescription ?? "?")") }
         await escritor.finishWriting()
         if escritor.status != .completed { throw ErroExportacao.falhou("Gravação: \(escritor.error?.localizedDescription ?? "?")") }
+        if fm.fileExists(atPath: saida.path) { _ = try fm.replaceItemAt(saida, withItemAt: parcial) }
+        else { try fm.moveItem(at: parcial, to: saida) }
         progresso?(1)
         return ResultadoExportacao(picoDB: 20 * log10(Double(max(contador?.pico ?? 0, 1e-9))), amostrasLimitadas: contador?.limitadas ?? 0, reforcoDB: m.reforcoDB)
     }
