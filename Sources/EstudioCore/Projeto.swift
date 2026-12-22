@@ -184,3 +184,11 @@ public func tipoMidia(_ arquivo: String) -> TipoMidia {
     default: return .video
     }
 }
+
+extension Projeto {
+    /// Muda um clipe pelo id. Se ele já não existe, não faz nada (posições mudam ao cortar e desfazer).
+    public mutating func noClipe(_ id: String, _ f: (inout Clipe) -> Void) {
+        for i in trilhas.indices { if let j = trilhas[i].clipes.firstIndex(where: { $0.id == id }) { f(&trilhas[i].clipes[j]); return } }
+    }
+    public mutating func naTrilha(_ id: String, _ f: (inout Trilha) -> Void) { if let i = trilhas.firstIndex(where: { $0.id == id }) { f(&trilhas[i]) } }
+}

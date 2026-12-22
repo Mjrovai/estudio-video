@@ -70,12 +70,11 @@ struct MenuMovimento: View {
 
 struct PainelFoto: View {
     @EnvironmentObject var e: Estado
-    let i: Int, j: Int
+    let c: Clipe
 
     var body: some View {
-        let c = e.projeto.trilhas[i].clipes[j]
         Text("Foto na tela").font(.subheadline.bold())
-        Picker("", selection: Binding(get: { c.preencher }, set: { v in e.mudar { $0.trilhas[i].clipes[j].preencher = v } })) {
+        Picker("", selection: Binding(get: { c.preencher }, set: { v in e.mudar { $0.noClipe(c.id) { $0.preencher = v } } })) {
             Text("Inteira").tag(false); Text("Preencher a tela").tag(true)
         }.pickerStyle(.segmented).labelsHidden()
         Picker("Movimento", selection: Binding(get: { c.movimento?.tipo }, set: { e.movimentar($0) })) {
@@ -83,12 +82,12 @@ struct PainelFoto: View {
             ForEach(Movimento.Tipo.allCases, id: \.self) { Text($0.nome).tag(Movimento.Tipo?.some($0)) }
         }
         if let m = c.movimento {
-            QuadrosDaFoto(i: i, j: j, url: e.projeto.url(de: c, pasta: e.pasta)).id(c.id)
+            QuadrosDaFoto(c: c, url: e.projeto.url(de: c, pasta: e.pasta)).id(c.id)
             // depois dos quadros: assim, ao sumir no "do meu jeito", não desloca o quadro que está sendo arrastado
             if m.tipo != .livre {
                 HStack {
                     Text("Quanto se move").foregroundStyle(.secondary)
-                    Slider(value: Binding(get: { m.intensidade }, set: { v in e.arrastar { $0.trilhas[i].clipes[j].movimento?.intensidade = v } }), in: 0.05...0.6) { ed in
+                    Slider(value: Binding(get: { m.intensidade }, set: { v in e.arrastar { $0.noClipe(c.id) { $0.movimento?.intensidade = v } } }), in: 0.05...0.6) { ed in
                         if ed { e.comecarArraste() } else { e.terminarArraste() }
                     }
                     Text("\(Int((m.intensidade * 100).rounded()))%").font(.system(.caption, design: .monospaced)).frame(width: 36, alignment: .trailing)
@@ -106,12 +105,11 @@ struct PainelFoto: View {
 /// A foto pequena com os quadros de início e fim, para arrastar.
 struct QuadrosDaFoto: View {
     @EnvironmentObject var e: Estado
-    let i: Int, j: Int, url: URL
+    let c: Clipe, url: URL
     @StateObject private var foto = Guarda<NSImage?>(nil)
     @StateObject private var pego = Guarda<(Int, Bool, Quadro, Quadro)?>(nil)     // qual quadro, pelo canto?, início e fim ao pegar
 
     var body: some View {
-        let c = e.projeto.trilhas[i].clipes[j]
         let f = FotoNaTela(foto: Imagens.tamanho(url) ?? e.tela, tela: e.tela, preencher: c.preencher)
         let (q0, q1) = f.pontas(c.movimento)
         // área mostrada: a foto e, se ela não enche a tela, também as barras pretas
@@ -154,8 +152,7 @@ struct QuadrosDaFoto: View {
             } else { q.x += g.translation.width / ex; q.y += g.translation.height / ey }
             q = f.preso(q)
             e.arrastar { p in
-                guard let m = p.trilhas[i].clipes[j].movimento else { return }
-                p.trilhas[i].clipes[j].movimento = Movimento(.livre, intensidade: m.intensidade, de: k == 0 ? q : a, ate: k == 1 ? q : b)
+                p.noClipe(c.id) { x in if let m = x.movimento { x.movimento = Movimento(.livre, intensidade: m.intensidade, de: k == 0 ? q : a, ate: k == 1 ? q : b) } }
             }
         }.onEnded { _ in if pego.v != nil { pego.v = nil; e.terminarArraste() } })
         .task(id: url) { if let m = await Miniatura.fazer(url, tipo: .imagem) { foto.v = NSImage(cgImage: m, size: .zero) } }

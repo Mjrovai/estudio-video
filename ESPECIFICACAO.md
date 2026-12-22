@@ -198,3 +198,8 @@ As partes de um slide entram quando a fala chega nelas, com contorno de destaque
 - Nada é cortado sem decisão. "Aplicar" tira os trechos de todas as trilhas, fecha os espaços e é um só desfazer; "Trazer de volta" recupera um trecho.
 - Os cortes caem no ponto mais silencioso perto do limite, e o som desce e sobe em 8 ms para não estalar.
 - Falta: capítulos e resumo da aula.
+
+## Cópia automática (recuperação)
+- O que não foi salvo é copiado, cerca de 2 s depois de cada mudança, para `~/Library/Application Support/Estudio/recuperacao`. O `projeto.json` não é tocado.
+- Se o app fechar de repente, ao abrir ele oferece recuperar. Salvar, sair respondendo à pergunta ou abrir outro projeto apaga a cópia.
+- Os painéis recebem o clipe, o título ou a legenda, nunca a posição na lista: posições mudam ao cortar e desfazer.

@@ -320,12 +320,10 @@ struct SobreLegenda: View {
 
 struct PainelLegenda: View {
     @EnvironmentObject var e: Estado
-    let l: Int
-    let i: Int
+    let x: Legenda, lingua: String
 
     var body: some View {
-        let x = e.projeto.legendas[l].itens[i]
-        Text("Legenda · \(e.projeto.legendas[l].lingua)").font(.headline)
+        Text("Legenda · \(lingua)").font(.headline)
         CampoTexto(ler: { e.projeto.legendas.lazy.flatMap(\.itens).first { $0.id == x.id }?.texto ?? "" }, gravar: { v in e.mudarLegenda(x.id, juntar: true) { $0.texto = v } })
             .id(x.id)
             .frame(height: 70)

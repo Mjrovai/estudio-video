@@ -9,9 +9,9 @@ struct Inspetor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if let i = e.tituloSelecionado {
-                    PainelTitulo(i: i)
+                    PainelTitulo(t: e.projeto.titulos[i])
                 } else if let (l, i) = e.legendaSelecionada {
-                    PainelLegenda(l: l, i: i)
+                    PainelLegenda(x: e.projeto.legendas[l].itens[i], lingua: e.projeto.legendas[l].lingua)
                 } else if e.selecao == nil, let k = e.narracaoSelecionada {
                     PainelNarracao(k: k, sozinha: true)
                 } else if e.grupo.count > 1 {
@@ -35,25 +35,25 @@ struct Inspetor: View {
         Text(c.arquivo).font(.caption).foregroundStyle(.secondary).lineLimit(3).truncationMode(.middle).textSelection(.enabled)
         Divider()
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
-            linha("Início", valor(c.inicio) { v in e.mudar { $0.trilhas[i].clipes[j].inicio = max(0, v) } })
-            linha("Duração", valor(c.duracao) { v in e.mudar { $0.trilhas[i].clipes[j].duracao = max(0.05, v) } })
-            if tipoMidia(c.arquivo) != .imagem { linha("Do arquivo, a partir de", valor(c.de) { v in e.mudar { $0.trilhas[i].clipes[j].de = max(0, v) } }) }
+            linha("Início", valor(c.inicio) { v in e.mudar { $0.noClipe(c.id) { $0.inicio = max(0, v) } } })
+            linha("Duração", valor(c.duracao) { v in e.mudar { $0.noClipe(c.id) { $0.duracao = max(0.05, v) } } })
+            if tipoMidia(c.arquivo) != .imagem { linha("Do arquivo, a partir de", valor(c.de) { v in e.mudar { $0.noClipe(c.id) { $0.de = max(0, v) } } }) }
         }
         if let k = e.narracaoSelecionada { Divider(); PainelNarracao(k: k).id(e.projeto.narracoes[k].id) }
         else if tr.tipo == .video { Divider(); ConviteNarracao() }
         if tr.tipo == .video {
             Divider()
-            PainelPip(i: i, j: j)
-            if tipoMidia(c.arquivo) == .imagem && c.pip == nil { PainelFoto(i: i, j: j) }
+            PainelPip(c: c)
+            if tipoMidia(c.arquivo) == .imagem && c.pip == nil { PainelFoto(c: c) }
             if tipoMidia(c.arquivo) == .imagem { Divider(); Text("Animação").font(.subheadline.bold()); BotaoAnimar(c: c) }
         }
         Divider()
         Text(tr.tipo == .video ? (c.pip == nil ? "Entrada e saída pelo preto" : "Entrada e saída suaves") : "Volume").font(.subheadline.bold())
         if tr.tipo == .audio || (!tr.muda && tipoMidia(c.arquivo) != .imagem) {
-            controleDB("Volume do clipe", c.volumeDB) { v in e.arrastar { $0.trilhas[i].clipes[j].volumeDB = v } }
+            controleDB("Volume do clipe", c.volumeDB) { v in e.arrastar { $0.noClipe(c.id) { $0.volumeDB = v } } }
         }
-        controleFade("Entrada", c.fadeEntrada) { v in e.arrastar { $0.trilhas[i].clipes[j].fadeEntrada = v } }
-        controleFade("Saída", c.fadeSaida) { v in e.arrastar { $0.trilhas[i].clipes[j].fadeSaida = v } }
+        controleFade("Entrada", c.fadeEntrada) { v in e.arrastar { $0.noClipe(c.id) { $0.fadeEntrada = v } } }
+        controleFade("Saída", c.fadeSaida) { v in e.arrastar { $0.noClipe(c.id) { $0.fadeSaida = v } } }
         if tr.tipo == .video {
             Divider()
             Text("Transição").font(.subheadline.bold())
@@ -66,7 +66,7 @@ struct Inspetor: View {
         Divider()
         Picker("Trilha", selection: Binding(get: { tr.id }, set: { novo in
             guard let k = e.projeto.trilhas.firstIndex(where: { $0.id == novo }), e.projeto.trilhas[k].tipo == tr.tipo else { return }
-            e.mudar { p in let c = p.trilhas[i].clipes.remove(at: j); p.trilhas[k].clipes.append(c) }
+            e.mudar { p in for a in p.trilhas.indices { p.trilhas[a].clipes.removeAll { $0.id == c.id } }; if let k = p.trilhas.firstIndex(where: { $0.id == novo }) { p.trilhas[k].clipes.append(c) } }
         })) {
             ForEach(e.projeto.trilhas.filter { $0.tipo == tr.tipo }) { Text($0.nome).tag($0.id) }
         }
@@ -127,11 +127,11 @@ struct Inspetor: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Image(systemName: t.tipo == .video ? "film" : "waveform")
-                    TextField("", text: Binding(get: { t.nome }, set: { v in e.arrastar { $0.trilhas[i].nome = v } }))
-                    Toggle("Muda", isOn: Binding(get: { t.muda }, set: { v in e.mudar { $0.trilhas[i].muda = v } }))
+                    TextField("", text: Binding(get: { t.nome }, set: { v in e.arrastar { $0.naTrilha(t.id) { $0.nome = v } } }))
+                    Toggle("Muda", isOn: Binding(get: { t.muda }, set: { v in e.mudar { $0.naTrilha(t.id) { $0.muda = v } } }))
                         .toggleStyle(.checkbox).help(t.tipo == .video ? "Esconde a imagem e o som desta trilha" : "Silencia a trilha")
                 }
-                controleDB("Volume", t.volumeDB) { v in e.arrastar { $0.trilhas[i].volumeDB = v } }
+                controleDB("Volume", t.volumeDB) { v in e.arrastar { $0.naTrilha(t.id) { $0.volumeDB = v } } }
             }
             .padding(8)
             .background(RoundedRectangle(cornerRadius: 6).fill(e.trilhaAtiva == t.id ? Color.accentColor.opacity(0.12) : Color.gray.opacity(0.06)))

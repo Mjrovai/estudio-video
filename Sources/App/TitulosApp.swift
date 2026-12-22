@@ -287,28 +287,25 @@ struct SobreTitulos: View {
 
 struct PainelTitulo: View {
     @EnvironmentObject var e: Estado
-    let i: Int
+    let t: Titulo
 
     func liga<T>(_ k: WritableKeyPath<Titulo, T>, juntar: Bool = false) -> Binding<T> {
-        let t = e.projeto.titulos[i]
         return Binding(get: { t[keyPath: k] }, set: { v in e.mudarTitulo(t.id, juntar: juntar) { $0[keyPath: k] = v } })
     }
     func cor(_ k: WritableKeyPath<Titulo, String>) -> Binding<Color> {
-        let t = e.projeto.titulos[i]
         return Binding(get: { Color(cgColor: DesenhoTitulo.cor(t[keyPath: k])) }, set: { c in
             guard let h = corHex(c) else { return }
             if h != t[keyPath: k] { e.mudarTitulo(t.id, juntar: true) { $0[keyPath: k] = h } }
         })
     }
     func campo(_ k: WritableKeyPath<Titulo, String>, _ alt: CGFloat) -> some View {
-        let id = e.projeto.titulos[i].id
+        let id = t.id
         return CampoTexto(ler: { e.projeto.titulos.first { $0.id == id }?[keyPath: k] ?? "" }, gravar: { v in e.mudarTitulo(id, juntar: true) { $0[keyPath: k] = v } })
             .id(id).frame(height: alt)
             .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
     }
 
     var body: some View {
-        let t = e.projeto.titulos[i]
         Text("Título").font(.headline)
         Text("Texto").font(.caption).foregroundStyle(.secondary)
         campo(\.texto, 44)

@@ -30,16 +30,16 @@ extension Estado {
 
 struct PainelPip: View {
     @EnvironmentObject var e: Estado
-    let i: Int, j: Int
+    let c: Clipe
 
     func liga<T>(_ k: WritableKeyPath<Pip, T>) -> Binding<T> {
-        let p = e.projeto.trilhas[i].clipes[j].pip ?? Pip()
-        return Binding(get: { p[keyPath: k] }, set: { v in e.mudar { $0.trilhas[i].clipes[j].pip?[keyPath: k] = v } })
+        let p = c.pip ?? Pip()
+        return Binding(get: { p[keyPath: k] }, set: { v in e.mudar { $0.noClipe(c.id) { $0.pip?[keyPath: k] = v } } })
     }
     func controle(_ nome: String, _ k: WritableKeyPath<Pip, Double>, _ faixa: ClosedRange<Double>, _ texto: String) -> some View {
         HStack {
             Text(nome).foregroundStyle(.secondary).frame(width: 62, alignment: .leading)
-            Slider(value: Binding(get: { e.projeto.trilhas[i].clipes[j].pip?[keyPath: k] ?? 0 }, set: { v in e.arrastar { $0.trilhas[i].clipes[j].pip?[keyPath: k] = v } }), in: faixa) { ed in
+            Slider(value: Binding(get: { c.pip?[keyPath: k] ?? 0 }, set: { v in e.arrastar { $0.noClipe(c.id) { $0.pip?[keyPath: k] = v } } }), in: faixa) { ed in
                 if ed { e.comecarArraste() } else { e.terminarArraste() }
             }
             Text(texto).font(.system(.caption, design: .monospaced)).frame(width: 40, alignment: .trailing)
@@ -47,7 +47,6 @@ struct PainelPip: View {
     }
 
     var body: some View {
-        let c = e.projeto.trilhas[i].clipes[j]
         Text("Lugar na tela").font(.subheadline.bold())
         Picker("", selection: Binding(get: { c.pip != nil }, set: { e.porPip($0) })) {
             Text("Tela cheia").tag(false); Text("Pequeno num canto").tag(true)
@@ -58,7 +57,7 @@ struct PainelPip: View {
                     ForEach([0, 0.5, 1.0], id: \.self) { y in
                         GridRow {
                             ForEach([0, 0.5, 1.0], id: \.self) { x in
-                                Button { e.mudar { $0.trilhas[i].clipes[j].pip?.x = x; $0.trilhas[i].clipes[j].pip?.y = y } } label: {
+                                Button { e.mudar { $0.noClipe(c.id) { $0.pip?.x = x; $0.pip?.y = y } } } label: {
                                     RoundedRectangle(cornerRadius: 2).fill(abs(p.x - x) < 0.01 && abs(p.y - y) < 0.01 ? Color.accentColor : Color.secondary.opacity(0.3)).frame(width: 26, height: 16)
                                 }.buttonStyle(.plain)
                             }
@@ -74,8 +73,8 @@ struct PainelPip: View {
             controle("Borda", \.borda, 0...3, p.borda < 0.1 ? "sem" : String(format: "%.1f", p.borda))
             if p.borda >= 0.1 {
                 EscolhaCor(nome: "Cor da borda", atual: p.corBorda, livre: Binding(get: { Color(cgColor: DesenhoTitulo.cor(p.corBorda)) }, set: { n in
-                    if let h = corHex(n), h != p.corBorda { e.mudar { $0.trilhas[i].clipes[j].pip?.corBorda = h } }
-                })) { h in e.mudar { $0.trilhas[i].clipes[j].pip?.corBorda = h } }
+                    if let h = corHex(n), h != p.corBorda { e.mudar { $0.noClipe(c.id) { $0.pip?.corBorda = h } } }
+                })) { h in e.mudar { $0.noClipe(c.id) { $0.pip?.corBorda = h } } }
             }
         }
     }

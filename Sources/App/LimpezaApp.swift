@@ -289,8 +289,8 @@ struct JanelaLimpeza: View {
                 Button("Criar legendas do que ficou") { e.legendasDaGravacao() }
                 Button("Analisar de novo…") { refazer.v = true }
             }.fixedSize()
-            Button(p.isEmpty ? "Aplicar cortes" : "Aplicar \(p.count) corte\(p.count == 1 ? "" : "s")") { e.aplicarCortes() }.buttonStyle(.borderedProminent).disabled(p.isEmpty)
-                .help("Tira da linha do tempo o que está marcado como Cortar. Um ⌘Z traz tudo de volta.")
+            if p.isEmpty { Button("Aplicar cortes") {}.disabled(true).help("Marque primeiro o que cortar") }
+            else { Button("Aplicar \(p.count) corte\(p.count == 1 ? "" : "s")") { e.aplicarCortes() }.buttonStyle(.borderedProminent).help("Tira da linha do tempo o que está marcado como Cortar. Um ⌘Z traz tudo de volta.") }
         }.padding(.horizontal, 14).padding(.vertical, 10)
     }
 

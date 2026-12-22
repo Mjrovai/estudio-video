@@ -59,7 +59,8 @@ final class Estado: ObservableObject {
     @Published var mensagem: String?
     var reforcoPlayer: Double = 0
     @Published var arrastandoDe: String?       // trilha do clipe sendo arrastado (fica por cima das outras)
-    @Published var modificado = false
+    @Published var modificado = false { didSet { if modificado { agendarCopia() } else { apagarCopia() } } }
+    var tarefaCopia: Task<Void, Never>?, arquivoCopia: URL?      // cópia automática do que não foi salvo
 
     let player = AVPlayer()
     private(set) var desfazer: [Projeto] = []
@@ -177,6 +178,7 @@ final class Estado: ObservableObject {
         guard let p = refazer.popLast() else { return }
         desfazer.append(projeto); projeto = p; modificado = true; edicaoTexto = nil; remontar()
     }
+    func esquecerPassos() { desfazer = []; refazer = [] }
     var podeDesfazer: Bool { !desfazer.isEmpty }
     var podeRefazer: Bool { !refazer.isEmpty }
 

@@ -58,6 +58,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
             let p = estado.esperaSlides?.plano; print("compara:", estado.mensagem ?? "-", p.map { "mudados \($0.mudados) novos \($0.novos) saem \($0.saem.count) dúvidas \($0.duvidas) notas \($0.itens.filter { $0.nota != nil }.count)" } ?? "sem plano", "redesenhada:", p?.redesenhada ?? false)
             if let f = amb["ESTUDIO_CAPTURA"], let w = estado.janelaSlides?.contentView { try? await Task.sleep(for: .seconds(1.5)); if let rep = w.bitmapImageRepForCachingDisplay(in: w.bounds) { w.cacheDisplay(in: w.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: f + ".slides.png")) } }
             estado.fecharSlides() } }
+        if let q = amb["ESTUDIO_COPIA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarCopia(estado, q) } }
+        if amb["ESTUDIO_QUEDA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarQueda(estado) } }
         if amb["ESTUDIO_LIMPA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarLimpeza(estado, destino) } }
         if let v = amb["ESTUDIO_ANIMA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarAnimacao(estado, v) } }
         if let l = amb["ESTUDIO_VERSAO"] { Task { try? await Task.sleep(for: .seconds(2)); await testarVersao(estado, l) } }
@@ -156,7 +158,11 @@ final class Delegado: NSObject, NSApplicationDelegate {
 
     /// ⌘Q com mudanças não salvas: pergunta antes de sair.
     func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
-        MainActor.assumeIsolated { (estado?.confirmarDescarte() ?? true) ? .terminateNow : .terminateCancel }
+        MainActor.assumeIsolated {
+            guard estado?.confirmarDescarte() ?? true else { return .terminateCancel }
+            estado?.apagarCopia()       // já respondeu: não oferecer de novo
+            return .terminateNow
+        }
     }
 
     /// Botão vermelho da janela: a mesma pergunta, antes de a janela sumir.
@@ -200,6 +206,7 @@ struct EstudioApp: App {
                     estado.instalarTeclado()
                     delegado.estado = estado
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { delegado.protegerJanela() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { estado.oferecerCopia() }
                     // Estudio caminho/projeto.json abre direto
                     if let u = delegado.pendente { delegado.pendente = nil; estado.abrir(u) }
                     else if let a = CommandLine.arguments.dropFirst().first(where: { $0.hasSuffix(".json") }) {
@@ -207,7 +214,7 @@ struct EstudioApp: App {
                     } else {
                         estado.remontar()
                         // um projeto pedido pelo Finder ou pelo comando open pode chegar logo depois
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if estado.url == nil && !estado.modificado { estado.telaInicio = true } }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if estado.url == nil && !estado.modificado && !estado.telaInicio { estado.telaInicio = true } }
                     }
                 }
         }
