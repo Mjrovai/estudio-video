@@ -19,6 +19,7 @@ struct TelaInicio: View {
             HStack(spacing: 12) {
                 cartao("Projeto novo", "plus.rectangle", "Vazio, com nome e pasta própria") { e.novoComPasta() }
                 cartao("De um PowerPoint", "rectangle.on.rectangle.angled", "Slides e notas viram um vídeo narrado") { e.importarApresentacao() }
+                cartao("De uma gravação", "scissors", "Aula ou reunião: sugere o que cortar") { e.deGravacao() }
                 cartao("Abrir projeto…", "folder", "Escolher a pasta de um projeto") { e.abrir() }
             }
             let rs = Array(Estado.recentes.prefix(6))
@@ -40,7 +41,7 @@ struct TelaInicio: View {
             }
             HStack { Spacer(); Button("Fechar") { e.telaInicio = false }.keyboardShortcut(.cancelAction).help("Ir para o Estúdio com um projeto vazio, ainda sem salvar") }
         }
-        .padding(24).frame(width: 640)
+        .padding(24).frame(width: 780)
     }
 
     /// Fecha esta folha antes de abrir outra janela por cima.

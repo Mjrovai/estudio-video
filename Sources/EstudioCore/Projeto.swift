@@ -19,6 +19,8 @@ public struct Projeto: Codable, Equatable, Sendable {
     /// Textos na tela, desenhados por cima da imagem.
     public var titulos: [Titulo] = []
     public var narracoes: [Narracao] = []
+    /// Gravações brutas em limpeza: a transcrição e os cortes de cada uma.
+    public var gravacoes: [Gravacao] = []
     /// Língua em que se narra, quando ainda não há narração que a diga (vem dos slides importados).
     public var lingua: String?
     /// O .pptx de onde vieram os slides.
@@ -28,7 +30,7 @@ public struct Projeto: Codable, Equatable, Sendable {
         self.nome = nome; self.formato = formato; self.trilhas = trilhas; self.midias = midias
     }
 
-    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, titulos, narracoes, lingua, apresentacao, legendaQueimada = "legenda_queimada" }
+    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, titulos, narracoes, gravacoes, lingua, apresentacao, legendaQueimada = "legenda_queimada" }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         apresentacao = try c.decodeIfPresent(String.self, forKey: .apresentacao)
@@ -41,6 +43,7 @@ public struct Projeto: Codable, Equatable, Sendable {
         legendas = try c.decodeIfPresent([Legendas].self, forKey: .legendas) ?? []
         titulos = try c.decodeIfPresent([Titulo].self, forKey: .titulos) ?? []
         narracoes = try c.decodeIfPresent([Narracao].self, forKey: .narracoes) ?? []
+        gravacoes = try c.decodeIfPresent([Gravacao].self, forKey: .gravacoes) ?? []
         lingua = try c.decodeIfPresent(String.self, forKey: .lingua)
         legendaQueimada = try c.decodeIfPresent(String.self, forKey: .legendaQueimada)
     }

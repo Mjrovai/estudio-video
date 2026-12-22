@@ -40,6 +40,9 @@ final class Estado: ObservableObject {
     var janelaRevisao: NSWindow?
     var janelaRoteiro: NSWindow?
     var janelaAnimacao: NSWindow?
+    var janelaLimpeza: NSWindow?
+    @Published var limpando: String?           // gravação aberta em Limpar gravação
+    var vigia: Any?                            // para o player no fim de um trecho
     @Published var animando: String?         // clipe na janela Animação
     @Published var folhas: (String, [FolhaSlide])?   // partes dos slides do PowerPoint do projeto
     var completando: Task<Void, Never>?

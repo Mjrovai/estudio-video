@@ -473,6 +473,7 @@ struct MenuClipe: View {
             Button("Fusão com o clipe anterior") { sel(); e.fusaoComAnterior(0.5) }.keyboardShortcut("t")
         }
         Button("Volume normal (0 dB)") { sel(); e.mudar { p in mudarClipe(&p) { $0.volumeDB = 0 } } }
+        if e.gravaveis.contains(clipe.arquivo) { Button("Limpar gravação…") { sel(); e.abrirLimpeza(clipe.arquivo) } }
         Button("Silenciar o clipe") { sel(); e.mudar { p in mudarClipe(&p) { $0.volumeDB = -100 } } }
         Button("Tirar entrada e saída suaves") { sel(); e.mudar { p in mudarClipe(&p) { $0.fadeEntrada = 0; $0.fadeSaida = 0 } } }
     }

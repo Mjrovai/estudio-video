@@ -99,8 +99,10 @@ public enum Montador {
             var raiasV: [(AVMutableCompositionTrack, Double)] = []   // faixa e fim do último clipe
             var raiasA: [(AVMutableCompositionTrack, Double, Int)] = []
             var fimAnterior = -Double.infinity
+            // corte seco dentro da mesma gravação: o som desce e sobe em 8 ms, para não estalar
+            func salto(_ a: Clipe?, _ b: Clipe?) -> Bool { a != nil && b != nil && a!.arquivo == b!.arquivo && abs(a!.fim - b!.inicio) < 0.002 && abs(a!.de + a!.duracao - b!.de) > 0.002 }
 
-            for c in clipes {
+            for (ci, c) in clipes.enumerated() {
                 let a = try await ativo(c)
                 let faixa = CMTimeRange(start: tempo(c.de), duration: tempo(c.duracao))
                 let onde = tempo(c.inicio)
@@ -134,7 +136,10 @@ public enum Montador {
                 }
                 try raiasA[raia!].0.insertTimeRange(faixa, of: fa, at: onde)
                 raiasA[raia!].1 = c.fim
-                rampas[raiasA[raia!].2].1 += pontos(c, ganho(c.volumeDB + tr.volumeDB - reforco) * (tr.muda ? 0 : 1))
+                var s = c
+                if s.fadeEntrada == 0, salto(ci > 0 ? clipes[ci - 1] : nil, c) { s.fadeEntrada = 0.008 }
+                if s.fadeSaida == 0, salto(c, ci + 1 < clipes.count ? clipes[ci + 1] : nil) { s.fadeSaida = 0.008 }
+                rampas[raiasA[raia!].2].1 += pontos(s, ganho(c.volumeDB + tr.volumeDB - reforco) * (tr.muda ? 0 : 1))
             }
         }
 

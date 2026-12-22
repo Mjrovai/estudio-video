@@ -58,6 +58,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
             let p = estado.esperaSlides?.plano; print("compara:", estado.mensagem ?? "-", p.map { "mudados \($0.mudados) novos \($0.novos) saem \($0.saem.count) dúvidas \($0.duvidas) notas \($0.itens.filter { $0.nota != nil }.count)" } ?? "sem plano", "redesenhada:", p?.redesenhada ?? false)
             if let f = amb["ESTUDIO_CAPTURA"], let w = estado.janelaSlides?.contentView { try? await Task.sleep(for: .seconds(1.5)); if let rep = w.bitmapImageRepForCachingDisplay(in: w.bounds) { w.cacheDisplay(in: w.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: f + ".slides.png")) } }
             estado.fecharSlides() } }
+        if amb["ESTUDIO_LIMPA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarLimpeza(estado, destino) } }
         if let v = amb["ESTUDIO_ANIMA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarAnimacao(estado, v) } }
         if let l = amb["ESTUDIO_VERSAO"] { Task { try? await Task.sleep(for: .seconds(2)); await testarVersao(estado, l) } }
         if let r = amb["ESTUDIO_ROTEIRO"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let cs = estado.projeto.trilhas.filter { $0.tipo == .video }.flatMap(\.clipes); if let i = Int(r), i > 1, i <= cs.count { estado.selecao = cs[i - 1].id }; estado.abrirRoteiro() } }
@@ -267,6 +268,7 @@ struct EstudioApp: App {
                 MenuMovimento(e: estado)
                 Button("Pequeno num canto (PIP)") { estado.porPip(true) }
                 Divider()
+                Button("Limpar gravação…") { estado.abrirLimpeza() }.disabled(estado.gravaveis.isEmpty)
                 Button("Gerar legendas da fala…") { estado.folhaFala = true }.disabled(estado.transcrevendo != nil)
                 Button("Traduzir legendas…") { estado.folhaTraducao = true }.disabled(estado.projeto.legendas.isEmpty || estado.traduzindo != nil)
                 Button("Revisar tradução…") { estado.abrirRevisao() }.disabled(estado.projeto.legendas.count < 2)

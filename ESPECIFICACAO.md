@@ -191,3 +191,10 @@ Arquivo → Importar apresentação (.pptx): cada slide visível vira uma imagem
 ## Animação dos slides (22/12/2026)
 
 As partes de um slide entram quando a fala chega nelas, com contorno de destaque e uma bolinha que segue as setas. `formas.py` lê as formas do .pptx e as junta em blocos; um modelo local diz em que frase cada bloco é tratado (sem modelo, por palavras em comum). Cada passo fica preso a uma palavra da narração. O LibreOffice desenha o slide como está antes de cada passo; só o pedaço que muda é guardado (`midias/animacao-*.png`) e se desfaz quando o passo chega. Se a ordem muda, os pedaços são refeitos. Véus transparentes ficam sempre à vista. Slides que não combinam com o PowerPoint, ou imagens soltas, aceitam áreas marcadas à mão. As animações do próprio PowerPoint não são lidas.
+
+## Limpar gravação (etapa 2b, 22/12/2026)
+- `Limpeza.swift` (núcleo) e `LimpezaApp.swift` (janela). O projeto guarda em `gravacoes` as palavras ouvidas e os cortes de cada gravação, com os tempos do arquivo original.
+- Análise: Whisper local, sem os nomes no pedido (com eles repete palavras em gravações compridas); pausas de mais de 2 s; palavras repetidas; e duas passagens do modelo local, uma só para trechos pessoais (que prevalece) e outra para avisos, problemas técnicos e conversa.
+- Nada é cortado sem decisão. "Aplicar" tira os trechos de todas as trilhas, fecha os espaços e é um só desfazer; "Trazer de volta" recupera um trecho.
+- Os cortes caem no ponto mais silencioso perto do limite, e o som desce e sobe em 8 ms para não estalar.
+- Falta: capítulos e resumo da aula.

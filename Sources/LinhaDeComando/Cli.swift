@@ -110,6 +110,22 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 try ArquivoLegenda.srt(saida).write(to: URL(fileURLWithPath: args[3]), atomically: true, encoding: .utf8)
                 print(String(format: "%@: %d de %d legendas em %.1f s; avisos: %d; tempos iguais: %@", m.nome, saida.count, entrada.count, Date().timeIntervalSince(inicioT),
                              saida.filter { Traducao.aviso($0) != nil }.count, zip(saida, entrada).allSatisfy { $0.inicio == $1.inicio && $0.fim == $1.fim } ? "sim" : "NÃO"))
+            case "corta-limpo":
+                // corta-limpo projeto.json saida.json de ate: só esse trecho da gravação, com todas as sugestões sem aviso cortadas
+                guard args.count >= 5, let x = Double(args[3]), let y = Double(args[4]), let g = p.gravacoes.first else { uso() }
+                var q = p; for i in q.trilhas.indices { q.trilhas[i].clipes = q.trilhas[i].clipes.prefix(1).map { c in var c = c; c.inicio = 0; c.de = x; c.duracao = y - x; return c } }
+                let s = q.cortar(g.arquivo, g.cortes.filter { !$0.atencao }.map { $0.inicio...$0.fim }, pasta: pasta)
+                q.legendas = [Legendas(lingua: g.lingua, itens: q.legendasDaFala(g, g.arquivo))]
+                try q.gravar(URL(fileURLWithPath: args[2])); print(String(format: "saíram %.2f s; ficam %.2f s em %d clipes", s, q.duracao, q.trilhas[0].clipes.count))
+            case "limpa":
+                // limpa projeto.json saida.json pt: analisa a primeira mídia da linha do tempo e mostra as sugestões
+                guard args.count >= 4, let c0 = p.trilhas.flatMap(\.clipes).first else { uso() }
+                let as_ = await Assistente.disponiveis(), t0 = Date()
+                let g = try await Limpeza.analisar(p.url(de: c0, pasta: pasta), arquivo: c0.arquivo, lingua: args[3], nomes: args.count > 4 ? args[4] : "", com: as_.first) { _, _ in }
+                var q = p; q.gravacoes = [g]; try q.gravar(URL(fileURLWithPath: args[2]))
+                print(String(format: "%.0f s; %d palavras; %d cortes", Date().timeIntervalSince(t0), g.palavras.count, g.cortes.count))
+                for m in Corte.Motivo.allCases { let v = g.cortes.filter { $0.motivo == m }; if !v.isEmpty { print("  \(m.rawValue): \(v.count), \(String(format: "%.1f", v.reduce(0) { $0 + $1.duracao } / 60)) min, atenção \(v.filter(\.atencao).count)") } }
+                for c in g.cortes where args.count > 5 || c.motivo != .pausa { print(String(format: "%5d:%02d %5.1f s ", Int(c.inicio) / 60, Int(c.inicio) % 60, c.duracao), c.motivo.rawValue, "|", c.nota, "|", g.palavras.filter { $0.inicio >= c.inicio - 0.05 && $0.inicio < c.fim }.prefix(12).map(\.texto).joined(separator: " ")) }
             case "transcreve":
                 // legendas da fala: transcreve projeto.json saida.srt pt "Narração,MJRoBot" ["nomes"]
                 guard args.count >= 5 else { uso() }
