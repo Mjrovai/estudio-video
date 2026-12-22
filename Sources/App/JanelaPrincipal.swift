@@ -75,7 +75,7 @@ struct Transporte: View {
             Text(relogio(e.cabeca, fps: e.projeto.formato.fps) + "  /  " + relogio(e.projeto.duracao, fps: e.projeto.formato.fps))
                 .font(.system(.body, design: .monospaced)).lineLimit(1).fixedSize()
             Divider().frame(height: 16)
-            Button { e.cortarNoCursor() } label: { Label("Dividir", systemImage: "scissors") }.help("Dividir o clipe em dois, no ponto do cursor vermelho (⌘B)")
+            Button { e.cortarNoCursor() } label: { if curto { Image(systemName: "scissors") } else { Label("Dividir", systemImage: "scissors") } }.help("Dividir o clipe em dois, no ponto do cursor vermelho (⌘B)")
             Button { e.marcarNoCursor() } label: { if curto { Image(systemName: "flag") } else { Label("Marcar", systemImage: "flag") } }.help("Pôr ou tirar um marcador no cursor (M). ⌥← e ⌥→ pulam entre marcadores")
             Button { e.apagarSelecao() } label: { if curto { Image(systemName: "trash") } else { Label("Apagar", systemImage: "trash") } }.help("Apagar o clipe selecionado (Delete)").disabled(e.selecao == nil && e.tituloSel == nil && e.legendaSel == nil)
             Button { e.fusaoComAnterior(0.5) } label: { if curto { Image(systemName: "square.on.square") } else { Label("Fusão", systemImage: "square.on.square") } }.help("Fusão de 0,5 s com o clipe anterior (⌘T)").disabled(e.selecao == nil)
