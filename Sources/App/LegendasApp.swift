@@ -98,7 +98,7 @@ extension Estado {
     func exportarLegendas() {
         guard !projeto.legendas.isEmpty else { mensagem = "O projeto não tem legendas."; return }
         let painel = NSSavePanel()
-        painel.nameFieldStringValue = url?.deletingLastPathComponent().lastPathComponent ?? projeto.nome
+        painel.nameFieldStringValue = nomeProjeto
         painel.message = "Sai um SRT e um VTT por língua, com este nome (ex.: nome.pt.srt)"
         guard painel.runModal() == .OK, let u = painel.url else { return }
         let feitos = gravarLegendas(base: u.deletingPathExtension())

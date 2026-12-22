@@ -106,6 +106,13 @@ final class Estado: ObservableObject {
         }
     }
 
+    /// Nome para mostrar: o do arquivo, ou o da pasta quando o arquivo se chama só "projeto.json".
+    var nomeProjeto: String { url.map(Estado.nome(do:)) ?? projeto.nome }
+    static func nome(do u: URL) -> String {
+        let n = u.deletingPathExtension().lastPathComponent
+        return n == "projeto" ? u.deletingLastPathComponent().lastPathComponent : n
+    }
+
     var pasta: URL { url?.deletingLastPathComponent() ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies") }
 
     var clipeSelecionado: (trilha: Int, clipe: Int)? {
@@ -608,6 +615,7 @@ final class Estado: ObservableObject {
         do {
             // caminhos relativos à pasta antiga viram absolutos se a pasta mudou
             var p = projeto
+            if p.nome == "Sem título" { p.nome = Estado.nome(do: destino) }
             let antiga = pasta, nova = destino.deletingLastPathComponent()
             if antiga.standardizedFileURL != nova.standardizedFileURL {
                 for i in p.trilhas.indices { for j in p.trilhas[i].clipes.indices where !p.trilhas[i].clipes[j].arquivo.hasPrefix("/") {
@@ -617,6 +625,7 @@ final class Estado: ObservableObject {
             }
             try p.gravar(destino)
             projeto = p; url = destino; modificado = false
+            mensagem = "Salvo: \((destino.path as NSString).abbreviatingWithTildeInPath)"
             return true
         } catch {
             mensagem = "Não consegui salvar: \(error.localizedDescription)"; return false
@@ -626,7 +635,7 @@ final class Estado: ObservableObject {
     func confirmarDescarte() -> Bool {
         guard modificado else { return true }
         let a = NSAlert()
-        a.messageText = "Salvar as mudanças em \(url?.deletingLastPathComponent().lastPathComponent ?? projeto.nome)?"
+        a.messageText = "Salvar as mudanças em \(nomeProjeto)?"
         a.informativeText = "Se não salvar, as mudanças feitas desde a última vez que salvou se perdem."
         a.addButton(withTitle: "Salvar"); a.addButton(withTitle: "Cancelar"); a.addButton(withTitle: "Não salvar")
         switch a.runModal() {
@@ -638,7 +647,7 @@ final class Estado: ObservableObject {
 
     func exportar(_ pre: Predefinicao) {
         let painel = NSSavePanel()
-        let base = url == nil ? projeto.nome : (url!.deletingLastPathComponent().lastPathComponent)
+        let base = nomeProjeto
         painel.nameFieldStringValue = base + (pre.nome.contains("Celular") ? "-leve" : "") + ".mp4"
         painel.allowedContentTypes = [.mpeg4Movie]
         let (vista, menu) = escolhaLegenda()

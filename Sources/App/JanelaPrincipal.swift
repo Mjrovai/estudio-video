@@ -24,7 +24,7 @@ struct JanelaPrincipal: View {
             LinhaDoTempo()
                 .frame(minHeight: 200, idealHeight: 300)
         }
-        .navigationTitle((e.url?.deletingLastPathComponent().lastPathComponent ?? e.projeto.nome) + (e.modificado ? " — editado" : ""))
+        .navigationTitle(e.nomeProjeto + (e.modificado ? " — editado" : ""))
         .onDrop(of: [.fileURL], isTargeted: nil) { itens in
             Task {
                 var urls: [URL] = []
