@@ -5,9 +5,13 @@ extension Projeto {
     /// Um clipe que atravessa t é dividido em dois.
     public mutating func abrirEspaco(em t: Double, de d: Double, pasta: URL) {
         guard d > 0 else { return }
+        let sobras = Dictionary(trilhas.flatMap(\.clipes).filter { $0.cartao != nil }.map { ($0.id, sobra($0)) }, uniquingKeysWith: { a, _ in a })
         for i in trilhas.indices {
             var novos: [Clipe] = []
             for c in trilhas[i].clipes {
+                // mexer na ponta do vídeo não divide o cartão que passa por cima dela
+                if c.cartao?.tipo == .abertura, t >= c.fim - sobras[c.id, default: 0] - 0.02 { novos.append(c); continue }
+                if c.cartao?.tipo == .fechamento, t <= c.inicio + sobras[c.id, default: 0] + 0.02 { var m = c; m.inicio += d; novos.append(m); continue }
                 if c.inicio >= t - 0.02 { var m = c; m.inicio += d; novos.append(m) }
                 else if c.fim <= t + 0.02 { novos.append(c) }
                 else {

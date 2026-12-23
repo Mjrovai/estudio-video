@@ -20,8 +20,8 @@ public struct Slide: Sendable { public var titulo: String, notas: String, imagem
 public enum Apresentacao {
     public static func eh(_ u: URL) -> Bool { ["pptx", "ppsx", "pptm"].contains(u.pathExtension.lowercased()) }
 
-    /// `destino`: pasta das imagens. Um PDF de mesmo nome, ao lado e não mais antigo, tem preferência sobre a conversão.
-    public static func ler(_ arquivo: URL, destino: URL, progresso: @escaping @Sendable (Double, String) -> Void) async throws -> (slides: [Slide], lingua: String, doPDF: Bool) {
+    /// `soPontas`: só o primeiro e o último slide visíveis. `destino`: pasta das imagens. Um PDF de mesmo nome, ao lado e não mais antigo, tem preferência sobre a conversão.
+    public static func ler(_ arquivo: URL, destino: URL, soPontas: Bool = false, progresso: @escaping @Sendable (Double, String) -> Void) async throws -> (slides: [Slide], lingua: String, doPDF: Bool) {
         let fm = FileManager.default
         let temp = fm.temporaryDirectory.appendingPathComponent("estudio-slides-" + UUID().uuidString)
         try fm.createDirectory(at: temp, withIntermediateDirectories: true)
@@ -59,8 +59,9 @@ public enum Apresentacao {
         let existentes = (try? fm.contentsOfDirectory(atPath: destino.path)) ?? []
         while existentes.contains(where: { $0.hasPrefix(base + " - slide ") }) { base = "\(nome) (\(k))"; k += 1 }
         var r: [Slide] = []
+        let vistos = visiveis.indices.filter { !visiveis[$0].oculto }
         do {
-            for (i, s) in visiveis.enumerated() where !s.oculto {
+            for (i, s) in visiveis.enumerated() where !s.oculto && (!soPontas || i == vistos.first || i == vistos.last) {
                 try Task.checkCancellation()
                 let u = destino.appendingPathComponent("\(base) - slide \(String(format: "%02d", i + 1)).png")
                 guard let p = pdf.page(at: i + 1), desenhar(p, em: u) else { throw ErroApresentacao.falhou("slide \(i + 1)") }

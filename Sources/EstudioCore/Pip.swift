@@ -36,6 +36,23 @@ struct CamadaVideo {
     let oa: Float, ob: Float
     var pip: (Pip, CGRect)?
     var animacao: AnimacaoPronta? = nil
+    var zoom: ZoomBorrado? = nil
+}
+
+/// A passagem entre um cartão e o vídeo: um avança e se desfaz em riscos, o outro chega e assenta.
+struct ZoomBorrado {
+    let entra: Bool, de: Double, ate: Double
+    func aplicar(_ img: CIImage, _ t: Double, _ tela: CGRect) -> CIImage {
+        let p = min(1, max(0, (t - de) / max(0.001, ate - de)))
+        let forca = entra ? (1 - p) * (1 - p) : p * p           // 0 = parada e nítida
+        let z = 1 + (entra ? 0.35 : 0.8) * forca, c = CGPoint(x: tela.midX, y: tela.midY)
+        var r = img.clampedToExtent().transformed(by: CGAffineTransform(translationX: -c.x, y: -c.y).concatenating(CGAffineTransform(scaleX: z, y: z)).concatenating(CGAffineTransform(translationX: c.x, y: c.y)))
+        if forca > 0.002 { r = r.applyingFilter("CIZoomBlur", parameters: [kCIInputCenterKey: CIVector(x: c.x, y: c.y), "inputAmount": 60 * forca * tela.height / 1080]) }
+        r = r.cropped(to: tela)
+        guard entra else { return r }
+        let k = min(1, max(0, (p - 0.35) / 0.3)), o = k * k * (3 - 2 * k)
+        return o > 0.999 ? r : r.applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: o)])
+    }
 }
 
 final class InstrucaoComposta: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
@@ -47,12 +64,12 @@ final class InstrucaoComposta: NSObject, AVVideoCompositionInstructionProtocol, 
     let camadas: [CamadaVideo]
     init(_ tr: CMTimeRange, _ c: [CamadaVideo]) {
         timeRange = tr; camadas = c
-        containsTweening = c.contains { $0.ta != $0.tb || $0.oa != $0.ob || $0.animacao != nil }
+        containsTweening = c.contains { $0.ta != $0.tb || $0.oa != $0.ob || $0.animacao != nil || $0.zoom != nil }
         requiredSourceTrackIDs = c.map { NSNumber(value: $0.faixa) }
     }
 }
 
-/// Junta as camadas com Core Image. Só entra em cena quando o projeto tem um PIP ou um slide animado.
+/// Junta as camadas com Core Image. Só entra em cena quando o projeto tem um PIP, um slide animado ou um cartão com zoom.
 final class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     // sem conversão de cor: as camadas se misturam como no montador do sistema
     private let ctx = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull(), .cacheIntermediates: false])
@@ -92,7 +109,8 @@ final class Compositor: NSObject, AVVideoCompositing, @unchecked Sendable {
                         camada = camada.composited(over: forma(r.insetBy(dx: -b, dy: -b), raio > 0 ? raio + b : 0, CIColor(red: cor[0], green: cor[1], blue: cor[2])))
                     }
                 } else { camada = fonte.transformed(by: m).cropped(to: tela) }
-                let o = CGFloat(c.oa + (c.ob - c.oa) * Float(k))
+                if let z = c.zoom { camada = z.aplicar(camada, p.compositionTime.seconds, tela) }
+                let o = c.zoom?.entra == true ? 1 : CGFloat(c.oa + (c.ob - c.oa) * Float(k))
                 // só o alfa: o CIColorMatrix já cuida das cores pré-multiplicadas
                 if o < 0.999 { camada = camada.applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: o)]) }
                 img = camada.composited(over: img)

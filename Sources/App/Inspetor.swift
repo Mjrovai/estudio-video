@@ -121,6 +121,9 @@ struct Inspetor: View {
         } else {
             Text("Ainda não salvo. ⌘S cria a pasta do projeto.").font(.caption).foregroundStyle(.secondary)
         }
+        if e.projeto.trilhas.contains(where: { !$0.clipes.isEmpty }) {
+            Button("Abertura e fechamento…") { e.folhaCartoes = true }.help("Slide 1 do PowerPoint antes da aula e o último slide depois")
+        }
         Divider()
         Text("Trilhas").font(.subheadline.bold())
         ForEach(Array(e.projeto.trilhas.enumerated()), id: \.element.id) { i, t in

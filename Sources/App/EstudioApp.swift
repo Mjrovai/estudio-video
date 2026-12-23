@@ -59,6 +59,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
             if let f = amb["ESTUDIO_CAPTURA"], let w = estado.janelaSlides?.contentView { try? await Task.sleep(for: .seconds(1.5)); if let rep = w.bitmapImageRepForCachingDisplay(in: w.bounds) { w.cacheDisplay(in: w.bounds, to: rep); try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: f + ".slides.png")) } }
             estado.fecharSlides() } }
         if let q = amb["ESTUDIO_COPIA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarCopia(estado, q) } }
+        if let v = amb["ESTUDIO_CARTOES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarCartoes(estado, URL(fileURLWithPath: v), destino) } }
         if amb["ESTUDIO_QUEDA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarQueda(estado) } }
         if amb["ESTUDIO_LIMPA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarLimpeza(estado, destino) } }
         if let v = amb["ESTUDIO_ANIMA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarAnimacao(estado, v) } }
@@ -276,6 +277,7 @@ struct EstudioApp: App {
                 Button("Pequeno num canto (PIP)") { estado.porPip(true) }
                 Divider()
                 Button("Limpar gravação…") { estado.abrirLimpeza() }.disabled(estado.gravaveis.isEmpty)
+                Button("Abertura e fechamento…") { estado.folhaCartoes = true }.disabled(estado.projeto.trilhas.allSatisfy { $0.clipes.isEmpty })
                 Button("Gerar legendas da fala…") { estado.folhaFala = true }.disabled(estado.transcrevendo != nil)
                 Button("Traduzir legendas…") { estado.folhaTraducao = true }.disabled(estado.projeto.legendas.isEmpty || estado.traduzindo != nil)
                 Button("Revisar tradução…") { estado.abrirRevisao() }.disabled(estado.projeto.legendas.count < 2)

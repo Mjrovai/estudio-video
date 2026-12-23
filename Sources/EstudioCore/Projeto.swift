@@ -132,6 +132,8 @@ public struct Clipe: Codable, Equatable, Identifiable, Sendable {
     public var slide: Int?
     /// Partes que aparecem, ganham destaque ou recebem a bolinha com a fala.
     public var animacao: Animacao?
+    /// É o cartão de abertura ou de fechamento.
+    public var cartao: Cartao?
 
     public var fim: Double { inicio + duracao }
 
@@ -141,7 +143,7 @@ public struct Clipe: Codable, Equatable, Identifiable, Sendable {
         self.volumeDB = volumeDB; self.fadeEntrada = fadeEntrada; self.fadeSaida = fadeSaida; self.nome = nome
     }
 
-    enum CodingKeys: String, CodingKey { case id, arquivo, inicio, de, duracao, volumeDB = "volume_db", fadeEntrada = "fade_entrada", fadeSaida = "fade_saida", nome, preencher, movimento, pip, slide, animacao }
+    enum CodingKeys: String, CodingKey { case id, arquivo, inicio, de, duracao, volumeDB = "volume_db", fadeEntrada = "fade_entrada", fadeSaida = "fade_saida", nome, preencher, movimento, pip, slide, animacao, cartao }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
@@ -158,6 +160,7 @@ public struct Clipe: Codable, Equatable, Identifiable, Sendable {
         movimento = try c.decodeIfPresent(Movimento.self, forKey: .movimento)
         pip = try c.decodeIfPresent(Pip.self, forKey: .pip)
         animacao = try c.decodeIfPresent(Animacao.self, forKey: .animacao)
+        cartao = try c.decodeIfPresent(Cartao.self, forKey: .cartao)
     }
 
     /// Nome curto para mostrar no clipe.

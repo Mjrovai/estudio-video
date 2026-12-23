@@ -203,3 +203,11 @@ As partes de um slide entram quando a fala chega nelas, com contorno de destaque
 - O que não foi salvo é copiado, cerca de 2 s depois de cada mudança, para `~/Library/Application Support/Estudio/recuperacao`. O `projeto.json` não é tocado.
 - Se o app fechar de repente, ao abrir ele oferece recuperar. Salvar, sair respondendo à pergunta ou abrir outro projeto apaga a cópia.
 - Os painéis recebem o clipe, o título ou a legenda, nunca a posição na lista: posições mudam ao cortar e desfazer.
+
+## Abertura e fechamento (23/12/2026)
+
+Linha do tempo → Abertura e fechamento… (também no painel da direita e no botão direito de um clipe). A pessoa escolhe o PowerPoint da aula; o slide 1 vira o cartão de abertura e o último visível, o de fechamento (`Apresentacao.ler(soPontas:)`, o arquivo só é lido). Também aceita uma imagem.
+
+O padrão reproduz as aulas editadas do Marcelo (medido em "Class 1" e "Class 17"): 4 s, sem som, movimento de aproximação; zoom borrado de 0,5 s para a aula; corte seco para o cartão final. Tudo pode ser mudado; as escolhas ficam lembradas.
+
+`Clipe.cartao` marca o clipe. A abertura empurra o vídeo com títulos, legendas e marcadores; cortar ou devolver trechos em Limpar gravação não encurta nem divide os cartões. O zoom borrado passa pelo `Compositor` (exportação medida: 89 s de vídeo em 6 s).

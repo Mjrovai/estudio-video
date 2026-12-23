@@ -285,9 +285,14 @@ extension Projeto {
         }
         guard !rs.isEmpty else { return 0 }
         func novo(_ t: Double) -> Double { t - rs.reduce(0) { $0 + max(0, min(t, $1.1) - $1.0) } }
+        let sobras = Dictionary(trilhas.flatMap(\.clipes).filter { $0.cartao != nil }.map { ($0.id, sobra($0)) }, uniquingKeysWith: { a, _ in a })
         for i in trilhas.indices {
             var r: [Clipe] = []
             for c0 in trilhas[i].clipes {
+                if let k = c0.cartao {      // o cartão não encurta: só acompanha a ponta do vídeo
+                    var c = c0; if k.tipo == .fechamento { let s = sobras[c.id, default: 0]; c.inicio = novo(c.inicio + s) - s }
+                    r.append(c); continue
+                }
                 let meus = rs.filter { $0.0 < c0.fim - 0.001 && $0.1 > c0.inicio + 0.001 }
                 var c: Clipe? = c0
                 if tipoMidia(c0.arquivo) == .imagem {       // uma foto só fica mais curta

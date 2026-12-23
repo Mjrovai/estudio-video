@@ -27,6 +27,7 @@ final class Estado: ObservableObject {
     var tarefaFala: Task<Void, Never>?
     @Published var esperaSlides: EsperaSlides?  // comparação de slides à espera de confirmação
     var janelaSlides: NSWindow?
+    @Published var folhaCartoes = false        // janela "Abertura e fechamento" aberta
     @Published var folhaVersao = false         // janela "Criar versão em outra língua" aberta
     @Published var folhaTraducao = false       // janela "Traduzir legendas" aberta
     @Published var traduzindo: Double?         // andamento da tradução
@@ -379,7 +380,7 @@ final class Estado: ObservableObject {
         var ids = Set<String>()
         mudar { p in
             for (tr, c) in g {
-                var novo = c; novo.id = UUID().uuidString; novo.inicio = max(0, c.inicio + d); ids.insert(novo.id)
+                var novo = c; novo.id = UUID().uuidString; novo.cartao = nil; novo.inicio = max(0, c.inicio + d); ids.insert(novo.id)
                 let ativa = naTrilhaAtiva ? p.trilhas.firstIndex { $0.id == trilhaAtiva && $0.tipo == tr.tipo } : nil
                 let i = ativa ?? p.trilhas.firstIndex { $0.id == tr.id } ?? p.trilhas.firstIndex { $0.tipo == tr.tipo }
                 if let i { p.trilhas[i].clipes.append(novo) }
