@@ -133,7 +133,7 @@ struct FolhaTraducao: View {
         .padding(20).frame(width: 460)
         .onAppear {
             de.v = e.projeto.legendas.first { $0.lingua == e.transcrita?.lingua }?.lingua ?? e.linguaAtual ?? ""
-            if nomes.isEmpty, e.transcrita != nil { nomes = UserDefaults.standard.string(forKey: "nomesDasLegendas") ?? "" }
+            if nomes.isEmpty, e.transcrita != nil { nomes = UserDefaults.standard.string(forKey: "nomesDasLegendas") ?? NomesEmEdicao.padrao }
             // sugere as línguas que ainda faltam
             para.v = Set(destinos.filter { l in !e.projeto.legendas.contains { $0.lingua.lowercased().prefix(2) == l } })
             Task { modelos.v = await Assistente.disponiveis() }
