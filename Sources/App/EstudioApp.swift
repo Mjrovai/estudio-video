@@ -113,6 +113,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 if let v = estado.janelaRevisao?.contentView { foto(v, b + "-revisao.png") }
             }
         }
+        if let v = amb["ESTUDIO_TELAS"] { Task { try? await Task.sleep(for: .seconds(2)); await Telas.tirar(estado, w, v, amb["ESTUDIO_FASE"] ?? "") } }
+        if let v = amb["ESTUDIO_PRODUZ"] { Task { try? await Task.sleep(for: .seconds(2)); await produzir(estado, v) } }
         if amb["ESTUDIO_TESTE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarEdicao(estado, w) } }
         // ESTUDIO_EXPORTA=saida.mp4,en: escolhe a legenda no menu da janela de exportar e exporta em 720p
         if let x = amb["ESTUDIO_EXPORTA"]?.split(separator: ",").map(String.init), x.count == 2 {
@@ -293,6 +295,16 @@ struct EstudioApp: App {
                 Button("Aproximar") { estado.zoom = min(estado.zoom * 1.5, 400) }.keyboardShortcut("=")
                 Button("Afastar") { estado.zoom = max(estado.zoom / 1.5, 1) }.keyboardShortcut("-")
             }
+            CommandGroup(replacing: .help) {
+                Button("Manual do Estúdio") { if let u = Ajuda.manual { NSWorkspace.shared.open(u) } }.disabled(Ajuda.manual == nil)
+                Button("Vídeo de apresentação") { if FileManager.default.fileExists(atPath: Ajuda.video.path) { NSWorkspace.shared.open(Ajuda.video) } else { estado.mensagem = "O vídeo não está em ~/video/projetos/Manual do Estúdio/videos." } }
+            }
         }
     }
+}
+
+/// O manual vai dentro do app; o vídeo fica no projeto que o montou, para poder ser editado.
+enum Ajuda {
+    static var manual: URL? { Bundle.main.url(forResource: "Manual", withExtension: "html") }
+    static let video = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("video/projetos/Manual do Estúdio/videos/Manual do Estúdio.mp4")
 }

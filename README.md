@@ -11,6 +11,10 @@ App para Mac de edição e geração de vídeos, feito para uso pessoal: aulas g
 - Narração com voz clonada, importação de PowerPoint, animação de slides e roteiro com ajuda de IA.
 - Exportação em predefinições, inclusive "Aula 1080p (YouTube)", com as legendas em arquivos separados.
 
+## Manual
+
+[manual/MANUAL.md](manual/MANUAL.md). No app, menu Ajuda → Manual do Estúdio. O `empacotar.sh` gera a página a partir desse texto.
+
 ## Instalar
 
 Com o Estúdio fechado:

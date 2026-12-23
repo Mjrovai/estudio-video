@@ -9,6 +9,7 @@ cp .build/release/Estudio "$APP/Contents/MacOS/Estudio"
 cp .build/release/estudio-cli build/estudio-cli
 cp -R Recursos/apresentacao Recursos/narrador "$APP/Contents/Resources/"; rm -rf "$APP/Contents/Resources/narrador/__pycache__"
 cp Recursos/icone/Estudio.icns "$APP/Contents/Resources/"
+python3 manual/gera_html.py; cp manual/Manual.html "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

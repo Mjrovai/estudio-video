@@ -54,6 +54,7 @@ struct Player: NSViewRepresentable {
         v.controlsStyle = .none
         v.videoGravity = .resizeAspect
         v.allowsVideoFrameAnalysis = false      // sem o botão de texto ao vivo por cima dos títulos
+        Telas.preparar(v)
         return v
     }
     func updateNSView(_ v: AVPlayerView, context: Context) {}
