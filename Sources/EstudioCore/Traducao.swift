@@ -23,7 +23,8 @@ public struct Assistente: Hashable, Identifiable, Sendable {
     public var id: String { servico.rawValue + ":" + modelo }
     public var nome: String { "\(servico.rawValue) · \(modelo.components(separatedBy: "/").last ?? modelo)\(detalhe)" }
 
-    static let bases: [Servico: String] = [.splash: "http://127.0.0.1:8085", .ollama: "http://127.0.0.1:11434"]
+    /// ESTUDIO_SPLASH: outro endereço, para testar com um modelo que falha de propósito.
+    static let bases: [Servico: String] = [.splash: ProcessInfo.processInfo.environment["ESTUDIO_SPLASH"] ?? "http://127.0.0.1:8085", .ollama: "http://127.0.0.1:11434"]
 
     /// Modelos disponíveis agora: o que o Splash tem carregado e os de texto instalados no Ollama.
     public static func disponiveis() async -> [Assistente] {
@@ -123,7 +124,8 @@ public enum Traducao {
         }
     }
 
-    public static func traduzir(_ itens: [Legenda], de: String, para: String, nomes: String = "", com a: Assistente,
+    /// `semTraducao`: recebe as posições que o modelo não traduziu e ficaram no original. Sem ele, qualquer falta é um erro.
+    public static func traduzir(_ itens: [Legenda], de: String, para: String, nomes: String = "", com a: Assistente, semTraducao: (@Sendable ([Int]) -> Void)? = nil,
                                 progresso: (@Sendable (Double) -> Void)? = nil) async throws -> [Legenda] {
         let textos = itens.map { $0.texto.split(whereSeparator: \.isNewline).joined(separator: " ") }
         var r = [String?](repeating: nil, count: itens.count)
@@ -161,6 +163,13 @@ public enum Traducao {
                 try await pedir(Array(faltam[k..<min(k + tam, faltam.count)]))
             }
         }
+        // ainda falta alguma: pergunta simples, sem JSON (onde uma aspa ou uma resposta vazia estraga tudo)
+        for i in itens.indices where r[i] == nil {
+            try Task.checkCancellation()
+            let s = "You translate one video subtitle from \(lingua(de)) to \(lingua(para)). Reply with the translation only, on one line, without quotes or comments. If it is only a filler sound or a fragment, translate it literally." + (nomes.isEmpty ? "" : "\nKeep these names exactly as written: \(nomes).")
+            let t = try await a.perguntar(s, textos[i]).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if !t.isEmpty, t.count <= max(40, textos[i].count * 3) { r[i] = t }
+        }
         // nome ou número que veio da legenda vizinha: o texto escorregou; refaz uma a uma
         let suspeitas = deslocadas(textos, r.map { $0 ?? "" })
         for i in suspeitas {
@@ -169,8 +178,12 @@ public enum Traducao {
             try await pedir([i])
             if r[i] == nil { r[i] = antes }
         }
-        let faltam = r.filter { $0 == nil }.count
-        guard faltam == 0 else { throw ErroTraducao.incompleta(faltam) }
+        let faltam = itens.indices.filter { r[$0] == nil }
+        if !faltam.isEmpty {     // poucas: ficam no original e a pessoa é avisada; muitas: o modelo não serve
+            guard let semTraducao, faltam.count <= max(3, itens.count / 20) else { throw ErroTraducao.incompleta(faltam.count) }
+            for i in faltam { r[i] = textos[i] }
+            semTraducao(faltam)
+        }
 
         // as que passaram de duas linhas: pede uma versão mais curta e fica com ela só se encurtou
         let longas = itens.indices.filter { r[$0]!.count > maximo }

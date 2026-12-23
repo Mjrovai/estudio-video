@@ -217,3 +217,7 @@ O padrão reproduz as aulas editadas do Marcelo (medido em "Class 1" e "Class 17
 Numa gravação já analisada em Limpar gravação, "Gerar legendas da fala…" oferece criar as legendas na hora com a transcrição que já existe (só do que ficou no vídeo, no tempo da linha do tempo).
 
 Corrigir nomes…: o modelo local lê as legendas em blocos de 60 e sugere trocas de nomes e siglas escritos pelo som. Recebe a lista de nomes da pessoa e as siglas dos slides (`slides_da_aula`, gravado ao pôr a abertura). Vêm marcadas só as trocas por um nome da lista que soa parecido; o resto fica para a pessoa decidir. Nada muda antes de Corrigir. Medido na aula 17c: 833 legendas em 9 s, cerca de 60 sugestões.
+
+### Tradução que não perde tudo
+
+Se o modelo não responde a uma legenda, o app pergunta de novo sem JSON; se ainda faltar (até 5%), ela fica no original e a mensagem dá o tempo. Se uma língua falha, a que já ficou pronta entra no projeto. Medido na aula 17c (833 legendas, Splash): cerca de 2 minutos por língua.

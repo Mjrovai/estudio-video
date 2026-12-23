@@ -102,6 +102,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 guard let m = await Assistente.disponiveis().first, let de = estado.linguaAtual else { print("sem modelo"); return }
                 estado.traduzirLegendas(de: de, para: ["en", "es"], nomes: "MJRoBot", com: m)
                 await estado.tarefaTraducao?.value
+                print("mensagem: \(estado.mensagem ?? "-") | línguas: \(estado.projeto.legendas.map { "\($0.lingua) \($0.itens.count)" }) | desfazer: \(estado.desfazer.count)")
                 guard let x = estado.projeto.legendas.first(where: { $0.lingua == "en" })?.itens.first else { print("FALHA traduzir: \(estado.mensagem ?? "-")"); return }
                 let n = estado.desfazer.count
                 for t in ["H", "Hi", "Hi!"] { estado.mudarTexto(x.id, lingua: "en", t) }

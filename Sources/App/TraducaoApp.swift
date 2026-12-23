@@ -2,6 +2,16 @@ import AppKit
 import EstudioCore
 import SwiftUI
 
+/// Legendas que o modelo não traduziu, por língua (tempos na linha do tempo).
+final class Faltas: @unchecked Sendable {
+    private var v: [(String, [Double])] = [], tranca = NSLock()
+    func por(_ l: String, _ ts: [Double]) { tranca.lock(); v.append((l, ts)); tranca.unlock() }
+    var texto: String {
+        tranca.lock(); defer { tranca.unlock() }
+        return v.map { l, ts in " Em \(Traducao.nomeDaLingua(l)), ficou por traduzir: " + ts.prefix(6).map(tempoCurto).joined(separator: ", ") + (ts.count > 6 ? " e mais \(ts.count - 6)" : "") + "." }.joined()
+    }
+}
+
 extension Estado {
 
     func traduzirLegendas(de: String, para: [String], nomes: String, com a: Assistente) {
@@ -9,25 +19,29 @@ extension Estado {
         traduzindo = 0; mensagem = nil
         tarefaTraducao = Task {
             defer { traduzindo = nil; tarefaTraducao = nil }
+            var prontas: [Legendas] = []
+            let falta = Faltas()
+            // o que já ficou pronto entra no projeto mesmo se a língua seguinte falhar
+            @MainActor func guardar() {
+                guard !prontas.isEmpty else { return }
+                mudar { p in for n in prontas { if let i = p.legendas.firstIndex(where: { $0.lingua == n.lingua }) { p.legendas[i] = n } else { p.legendas.append(n) } } }
+                legendaSel = nil; linguaVista = prontas[0].lingua
+            }
             do {
-                var prontas: [Legendas] = []
                 for (k, l) in para.enumerated() {
-                    let itens = try await Traducao.traduzir(origem.itens, de: de, para: l, nomes: nomes, com: a) { f in
+                    let itens = try await Traducao.traduzir(origem.itens, de: de, para: l, nomes: nomes, com: a, semTraducao: { x in falta.por(l, x.map { origem.itens[$0].inicio }) }) { f in
                         Task { @MainActor in if self.traduzindo != nil { self.traduzindo = (Double(k) + f) / Double(para.count) } }
                     }
                     prontas.append(Legendas(lingua: l, itens: itens))
                 }
                 try Task.checkCancellation()
-                mudar { p in
-                    for n in prontas {
-                        if let i = p.legendas.firstIndex(where: { $0.lingua == n.lingua }) { p.legendas[i] = n } else { p.legendas.append(n) }
-                    }
-                }
-                legendaSel = nil; linguaVista = para.first
-                mensagem = "Legendas traduzidas para \(para.map(Traducao.nomeDaLingua).joined(separator: " e ")). Revise antes de publicar."
+                guardar()
+                mensagem = "Legendas traduzidas para \(para.map(Traducao.nomeDaLingua).joined(separator: " e ")). Revise antes de publicar." + falta.texto
                 abrirRevisao(original: de, traducao: para.first)
             } catch {
-                mensagem = Task.isCancelled ? "Tradução cancelada." : error.localizedDescription
+                let parou = Task.isCancelled ? "Tradução cancelada." : error.localizedDescription
+                guardar()
+                mensagem = prontas.isEmpty ? parou : "Ficou pronta a tradução para \(prontas.map { Traducao.nomeDaLingua($0.lingua) }.joined(separator: " e ")). A seguinte não: \(parou)" + falta.texto
             }
         }
     }
@@ -118,7 +132,8 @@ struct FolhaTraducao: View {
         }
         .padding(20).frame(width: 460)
         .onAppear {
-            de.v = e.linguaAtual ?? ""
+            de.v = e.projeto.legendas.first { $0.lingua == e.transcrita?.lingua }?.lingua ?? e.linguaAtual ?? ""
+            if nomes.isEmpty, e.transcrita != nil { nomes = UserDefaults.standard.string(forKey: "nomesDasLegendas") ?? "" }
             // sugere as línguas que ainda faltam
             para.v = Set(destinos.filter { l in !e.projeto.legendas.contains { $0.lingua.lowercased().prefix(2) == l } })
             Task { modelos.v = await Assistente.disponiveis() }
