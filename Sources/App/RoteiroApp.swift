@@ -50,7 +50,7 @@ extension Estado {
             do {
                 let r = try await Apresentacao.ler(u, destino: destino) { f, etapa in Task { @MainActor in if self.narrando != nil { self.narrando = (f, etapa) } } }
                 guard url == deQuem else { return }
-                let nome = u.deletingPathExtension().lastPathComponent, voz = Voz.todas.first { $0.idiomas.contains(r.lingua) }?.id ?? "rovai"
+                let nome = u.deletingPathExtension().lastPathComponent, voz = Voz.padrao(r.lingua)
                 mudar { p in
                     p.lingua = r.lingua; p.apresentacao = u.path
                     if p.nome == "Sem título" { p.nome = nome }

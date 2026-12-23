@@ -60,7 +60,7 @@ extension Estado {
                         if let j = p.narracoes.firstIndex(where: { $0.clipe == c.id }) { p.narracoes[j].texto = r; p.narracoes[j].rascunho = true; p.narracoes[j].slideMudou = nil; p.narracoes[j].traduzido = nil; return }
                         var n = Narracao(clipe: c.id, inicio: c.inicio); n.texto = r; n.lingua = lingua; n.rascunho = true
                         let u = p.narracoes.last { $0.clipe != nil }
-                        n.voz = u?.voz ?? Voz.todas.first { $0.idiomas.contains(lingua) }?.id ?? "rovai"; n.comLegenda = u?.comLegenda ?? true
+                        n.voz = u?.voz ?? Voz.padrao(lingua); n.comLegenda = u?.comLegenda ?? true
                         p.narracoes.append(n)
                     }
                     terminarArraste(); feitos += 1

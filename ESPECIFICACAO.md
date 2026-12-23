@@ -233,3 +233,9 @@ Versão 1.0, com ícone próprio (`Recursos/icone/gera_icone.py`), em `/Applicat
 ## Manual e vídeo (23/12/2026)
 
 `manual/MANUAL.md` é o texto a editar; `gera_html.py` faz a página única que vai dentro do app (menu Ajuda). O vídeo de apresentação foi montado no próprio Estúdio, no projeto `~/video/projetos/Manual do Estúdio`, e não entra no repositório. As telas vêm do app de verdade, com uma aula inventada: `ESTUDIO_TELAS=pasta ESTUDIO_FASE=geral|aula|edicao|roteiro|filme`. `ESTUDIO_PRODUZ=saida.mp4` gera as vozes que faltam e exporta sem abrir a janela.
+
+## Outro Mac e vozes criadas no app (23/12/2026)
+
+`./pacote.sh` faz `build/pacote/<data>/Estudio.zip`, com o `uv` dentro. Ajuda → Preparar este Mac… roda `Recursos/preparar/preparar.sh`: Python, Whisper, OmniVoice e ffmpeg em `~/Library/Application Support/Estudio/programas` (versões fixas em `requisitos.txt`, com hash), LibreOffice e Ollama em Aplicativos (só com a assinatura de quem os faz). Um modelo que já esteja no Ollama serve. Instalado de verdade num M1 com 16 GB.
+
+Ajuda → Vozes… grava ou importa uma amostra e a guarda em `~/Library/Application Support/Estudio/vozes`, um par .wav e .txt por língua. `Ferramentas.swift` procura primeiro os programas que a pessoa já tinha. Teste: `ESTUDIO_PROGRAMAS=pasta ESTUDIO_OUTROMAC=pasta`.

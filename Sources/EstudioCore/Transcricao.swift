@@ -5,8 +5,8 @@ public enum ErroTranscricao: LocalizedError {
     case semPrograma, semModelo, semSom, falhou(String), cancelada
     public var errorDescription: String? {
         switch self {
-        case .semPrograma: return "Não achei o mlx_whisper neste Mac."
-        case .semModelo: return "O modelo do Whisper (large-v3-turbo) não está neste Mac."
+        case .semPrograma: return "Falta o programa que ouve a fala. Instale em Ajuda → Preparar este Mac…"
+        case .semModelo: return "Falta o modelo do Whisper. Instale em Ajuda → Preparar este Mac…"
         case .semSom: return "As trilhas escolhidas não têm som."
         case .falhou(let m): return "A transcrição falhou: \(m)"
         case .cancelada: return "Transcrição cancelada."
@@ -26,15 +26,10 @@ public enum Transcricao {
     static let modelo = "mlx-community/whisper-large-v3-turbo"
 
     static func programa() -> URL? {
-        let casa = FileManager.default.homeDirectoryForCurrentUser.path
-        return ["\(casa)/miniconda3/bin/mlx_whisper", "/opt/homebrew/bin/mlx_whisper", "/usr/local/bin/mlx_whisper", "\(casa)/.local/bin/mlx_whisper"]
-            .first { FileManager.default.isExecutableFile(atPath: $0) }.map { URL(fileURLWithPath: $0) }
+        let c = Ferramentas.casa
+        return Ferramentas.achar(["\(c)/miniconda3/bin/mlx_whisper", "/opt/homebrew/bin/mlx_whisper", "/usr/local/bin/mlx_whisper", "\(c)/.local/bin/mlx_whisper"], "mlx_whisper")
     }
-    static func temModelo() -> Bool {
-        let u = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".cache/huggingface/hub/models--" + modelo.replacingOccurrences(of: "/", with: "--") + "/snapshots")
-        return !((try? FileManager.default.contentsOfDirectory(atPath: u.path)) ?? []).isEmpty
-    }
+    static func temModelo() -> Bool { Ferramentas.temModelo(modelo) }
 
     /// Ouve as trilhas dadas (juntas, nos tempos da linha do tempo) e devolve as legendas.
     /// `nomes`: palavras que o Whisper deve conhecer, como "MJRoBot, Saturno V".
@@ -108,7 +103,7 @@ public enum Transcricao {
                         "-f", "json", "-o", saida.path, "--verbose", "False"]
         if !nomes.isEmpty { pr.arguments! += ["--initial-prompt", nomes] }
         var amb = ProcessInfo.processInfo.environment
-        amb["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"   // o app aberto pelo Finder não herda o PATH do terminal (precisa do ffmpeg)
+        amb["PATH"] = Ferramentas.caminho   // o app aberto pelo Finder não herda o PATH do terminal (precisa do ffmpeg)
         amb["HF_HUB_OFFLINE"] = "1"
         pr.environment = amb
         let cano = Pipe(); pr.standardError = cano; pr.standardOutput = FileHandle.nullDevice

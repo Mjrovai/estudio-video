@@ -22,6 +22,7 @@ struct TelaInicio: View {
                 cartao("De uma gravação", "scissors", "Aula ou reunião: sugere o que cortar") { e.deGravacao() }
                 cartao("Abrir projeto…", "folder", "Escolher a pasta de um projeto") { e.abrir() }
             }
+            AvisoPreparar { fechar { e.folhaPreparar = true } }
             let rs = Array(Estado.recentes.prefix(6))
             if !rs.isEmpty {
                 Text("Recentes").font(.headline)
@@ -42,6 +43,7 @@ struct TelaInicio: View {
             HStack { Spacer(); Button("Fechar") { e.telaInicio = false }.keyboardShortcut(.cancelAction).help("Ir para o Estúdio com um projeto vazio, ainda sem salvar") }
         }
         .padding(24).frame(width: 780)
+        .task { await Preparo.unico.ver() }   // aqui, e não na faixa: vazia, ela nem chega a aparecer
     }
 
     /// Fecha esta folha antes de abrir outra janela por cima.

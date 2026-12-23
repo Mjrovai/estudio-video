@@ -1,0 +1,12 @@
+omnivoice==0.1.5
+torch==2.8.0
+torchaudio==2.8.0
+transformers==5.8.0
+numpy==2.4.4
+numba==0.65.1
+librosa==0.11.0
+soundfile==0.13.1
+huggingface_hub==1.14.0
+mlx-whisper==0.4.3
+mlx==0.32.0
+imageio-ffmpeg==0.6.0

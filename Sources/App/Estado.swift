@@ -28,6 +28,8 @@ final class Estado: ObservableObject {
     @Published var esperaSlides: EsperaSlides?  // comparação de slides à espera de confirmação
     var janelaSlides: NSWindow?
     @Published var folhaCartoes = false        // janela "Abertura e fechamento" aberta
+    @Published var folhaPreparar = false       // Ajuda → Preparar este Mac…
+    @Published var folhaVozes = false          // Ajuda → Vozes…
     @Published var folhaVersao = false         // janela "Criar versão em outra língua" aberta
     @Published var folhaTraducao = false       // janela "Traduzir legendas" aberta
     @Published var traduzindo: Double?         // andamento da tradução

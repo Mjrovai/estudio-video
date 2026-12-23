@@ -114,6 +114,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
             }
         }
         if let v = amb["ESTUDIO_TELAS"] { Task { try? await Task.sleep(for: .seconds(2)); await Telas.tirar(estado, w, v, amb["ESTUDIO_FASE"] ?? "") } }
+        if let v = amb["ESTUDIO_OUTROMAC"] { Task { try? await Task.sleep(for: .seconds(2)); await testarOutroMac(estado, v) } }
         if let v = amb["ESTUDIO_PRODUZ"] { Task { try? await Task.sleep(for: .seconds(2)); await produzir(estado, v) } }
         if amb["ESTUDIO_TESTE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarEdicao(estado, w) } }
         // ESTUDIO_EXPORTA=saida.mp4,en: escolhe a legenda no menu da janela de exportar e exporta em 720p
@@ -297,14 +298,20 @@ struct EstudioApp: App {
             }
             CommandGroup(replacing: .help) {
                 Button("Manual do Estúdio") { if let u = Ajuda.manual { NSWorkspace.shared.open(u) } }.disabled(Ajuda.manual == nil)
-                Button("Vídeo de apresentação") { if FileManager.default.fileExists(atPath: Ajuda.video.path) { NSWorkspace.shared.open(Ajuda.video) } else { estado.mensagem = "O vídeo não está em ~/video/projetos/Manual do Estúdio/videos." } }
+                Button("Vídeo de apresentação") { if let u = Ajuda.video { NSWorkspace.shared.open(u) } }.disabled(Ajuda.video == nil)
+                Divider()
+                Button("Preparar este Mac…") { estado.folhaPreparar = true }
+                Button("Vozes…") { estado.folhaVozes = true }
             }
         }
     }
 }
 
-/// O manual vai dentro do app; o vídeo fica no projeto que o montou, para poder ser editado.
+/// O manual vai dentro do app. O vídeo fica no projeto que o montou; o pacote para outro Mac leva uma cópia pequena.
 enum Ajuda {
     static var manual: URL? { Bundle.main.url(forResource: "Manual", withExtension: "html") }
-    static let video = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("video/projetos/Manual do Estúdio/videos/Manual do Estúdio.mp4")
+    static var video: URL? {
+        let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("video/projetos/Manual do Estúdio/videos/Manual do Estúdio.mp4")
+        return FileManager.default.fileExists(atPath: u.path) ? u : Bundle.main.url(forResource: "Apresentacao", withExtension: "mp4")
+    }
 }

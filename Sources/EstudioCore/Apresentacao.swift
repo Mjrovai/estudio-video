@@ -7,7 +7,7 @@ public enum ErroApresentacao: LocalizedError {
     case semLibreOffice, falhou(String), contagem(Int, Int)
     public var errorDescription: String? {
         switch self {
-        case .semLibreOffice: return "Para ler apresentações, o app precisa do LibreOffice em Aplicativos."
+        case .semLibreOffice: return "Para ler apresentações, falta o LibreOffice. Instale em Ajuda → Preparar este Mac…"
         case .falhou(let m): return "Não consegui abrir a apresentação: \(m)"
         case .contagem(let a, let b): return "A apresentação tem \(a) slides, mas saíram \(b) páginas. Exporte um PDF pelo PowerPoint, com o mesmo nome e na mesma pasta, e importe de novo."
         }
@@ -108,9 +108,11 @@ public enum Apresentacao {
         return u
     }
     static func python() throws -> URL {
-        let c = FileManager.default.homeDirectoryForCurrentUser.path
-        guard let p = ["\(c)/video/Omnivoice/venv/bin/python", "\(c)/miniconda3/bin/python", "/opt/homebrew/bin/python3", "/usr/bin/python3"].first(where: FileManager.default.isExecutableFile) else { throw ErroApresentacao.falhou("não achei o Python") }
-        return URL(fileURLWithPath: p)
+        if let u = Ferramentas.pythonDaVoz ?? Ferramentas.achar(["\(Ferramentas.casa)/miniconda3/bin/python", "/opt/homebrew/bin/python3"], "python") { return u }
+        // o /usr/bin/python3 não serve: num Mac sem as ferramentas da Apple ele só abre um pedido de instalação
+        let apple = "/Library/Developer/CommandLineTools/usr/bin/python3"
+        if FileManager.default.isExecutableFile(atPath: apple) { return URL(fileURLWithPath: apple) }
+        throw ErroApresentacao.falhou("falta a parte Voz e legendas. Instale em Ajuda → Preparar este Mac…")
     }
 
     /// Roda um programa e devolve a saída. Para se a tarefa for cancelada ou passar de 5 minutos.

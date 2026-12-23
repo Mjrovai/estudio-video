@@ -284,14 +284,38 @@ Se usou a voz clonada, marque no YouTube a opção de conteúdo alterado ou gera
 | A IA não escreve o texto dos slides | O modelo precisa ler imagens; escolha outro na lista |
 | A voz demora para começar | Na primeira vez o programa de voz carrega o modelo; espere |
 | Uma palavra saiu errada na voz | Clique em **Outra tomada**, ou mude a escrita para o som certo |
-| Os slides não são importados | Confira se o LibreOffice está em Aplicativos |
+| Os slides não são importados | Veja em **Ajuda → Preparar este Mac…** se o PowerPoint está **Pronto** |
 | A legenda não aparece no vídeo exportado | É o padrão: ela sai em arquivos separados |
 | A abertura ficou com a imagem errada | Abra **Abertura e fechamento…** e escolha o PowerPoint outra vez |
 | Cortou o que não devia | **⌘Z**, ou **Trazer de volta** em Limpar gravação |
 
+## Instalar em outro Mac
+
+O Mac precisa ter chip Apple (M1 ou mais novo) e macOS 15 ou mais novo. São precisos cerca de 14 GB livres.
+
+1. Leve o arquivo `Estudio.zip` por AirDrop e abra-o com dois cliques.
+2. Arraste o **Estudio** para **Aplicativos** e tente abrir. O macOS bloqueia.
+3. Em **Ajustes do Sistema → Privacidade e Segurança**, clique em **Abrir Mesmo Assim**.
+4. Na tela de início, clique em **Preparar este Mac…** e depois em **Instalar o que falta**.
+
+![Janela Preparar este Mac, com as três partes](telas/preparar.jpg)
+
+Deixe o app aberto e o Mac na tomada até as três linhas mostrarem **Pronto**. Se uma falhar, clique em **Instalar** de novo.
+
+## Criar uma voz
+
+1. Abra **Ajuda → Vozes…** e escreva o nome da pessoa.
+2. Clique em **Gravar** e leia o texto da tela em voz normal, num lugar quieto. Também dá para usar uma gravação de 5 a 20 segundos.
+3. Clique em **Terminar** e depois em **Ouvir**. O texto tem de ser exatamente o que foi dito; corrija se precisar.
+4. Marque a autorização e clique em **Guardar a voz**.
+
+A voz passa a aparecer na lista de vozes da narração. Para ela falar outra língua, grave outra amostra com o mesmo nome. A amostra fica só naquele Mac.
+
+> Só clone a voz de quem autorizou.
+
 ## Programas que o Estúdio usa
 
-Já estão instalados neste Mac. Se um deles faltar, só a função correspondente para.
+Se um deles faltar, só a função correspondente para. Para instalar, use **Ajuda → Preparar este Mac…**
 
 | Função | Programa |
 |---|---|

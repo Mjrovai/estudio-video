@@ -7,9 +7,15 @@ APP=${APP:-build/Estudio.app}
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Estudio "$APP/Contents/MacOS/Estudio"
 cp .build/release/estudio-cli build/estudio-cli
-cp -R Recursos/apresentacao Recursos/narrador "$APP/Contents/Resources/"; rm -rf "$APP/Contents/Resources/narrador/__pycache__"
+cp -R Recursos/apresentacao Recursos/narrador Recursos/preparar "$APP/Contents/Resources/"; rm -rf "$APP/Contents/Resources/narrador/__pycache__"
 cp Recursos/icone/Estudio.icns "$APP/Contents/Resources/"
 python3 manual/gera_html.py; cp manual/Manual.html "$APP/Contents/Resources/"
+# só no pacote para outro Mac (pacote.sh): o instalador da voz e uma cópia pequena do vídeo de apresentação
+if [ -n "${UV:-}" ]; then
+  cp "$UV" "$APP/Contents/Resources/preparar/uv"
+  V="$HOME/video/projetos/Manual do Estúdio/videos/Manual do Estúdio - celular.mp4"
+  if [ -f "$V" ]; then cp "$V" "$APP/Contents/Resources/Apresentacao.mp4"; fi
+fi
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -23,6 +29,7 @@ cat > "$APP/Contents/Info.plist" <<P
   <key>CFBundleVersion</key><string>$(git rev-list --count HEAD)</string>
   <key>CFBundleIconFile</key><string>Estudio</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>NSMicrophoneUsageDescription</key><string>Para gravar a amostra de uma voz que você quer clonar.</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>

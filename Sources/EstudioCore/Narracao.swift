@@ -83,24 +83,64 @@ public struct Voz: Identifiable, Sendable {
     var perfil: String
     public var idiomas: [String] { ["pt", "en", "es"].filter { linguas[$0] != nil } }
 
-    public static let todas: [Voz] = {
-        let casa = FileManager.default.homeDirectoryForCurrentUser.path, fm = FileManager.default
+    private static let trava = NSLock()
+    nonisolated(unsafe) private static var lidas: [Voz]?
+    public static var todas: [Voz] {
+        trava.lock(); defer { trava.unlock() }
+        if let l = lidas { return l }
+        let l = ler(); lidas = l; return l
+    }
+    static func reler() { trava.lock(); lidas = nil; trava.unlock() }
+    /// A primeira voz que fala a língua; sem nenhuma, a de sempre.
+    public static func padrao(_ lingua: String) -> String { todas.first { $0.idiomas.contains(lingua) }?.id ?? "rovai" }
+    /// Criada no app: a pessoa pode apagá-la.
+    public var criada: Bool { FileManager.default.fileExists(atPath: Ferramentas.vozes.appendingPathComponent(id).path) }
+
+    static func identificar(_ nome: String) -> String {
+        let s = nome.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt")).lowercased()
+        return "voz-" + s.replacingOccurrences(of: "[^a-z0-9]+", with: "-", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+    }
+    /// Guarda a amostra. Com o mesmo nome e outra língua, a voz passa a falar as duas.
+    @discardableResult public static func guardar(_ a: Amostra, nome: String, lingua: String, texto: String) throws -> Voz {
+        let id = identificar(nome), d = Ferramentas.vozes.appendingPathComponent(id)
+        try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        try Data(contentsOf: a.arquivo).write(to: d.appendingPathComponent(lingua + ".wav"), options: .atomic)
+        try texto.trimmingCharacters(in: .whitespacesAndNewlines).write(to: d.appendingPathComponent(lingua + ".txt"), atomically: true, encoding: .utf8)
+        try JSONSerialization.data(withJSONObject: ["nome": nome, "perfil": "narracao", "num_step": 32], options: .prettyPrinted).write(to: d.appendingPathComponent("voz.json"), options: .atomic)
+        reler()
+        guard let v = com(id) else { throw ErroNarracao.semVoz }
+        return v
+    }
+    /// Vai para o Lixo.
+    public static func apagar(_ id: String) throws { try FileManager.default.trashItem(at: Ferramentas.vozes.appendingPathComponent(id), resultingItemURL: nil); reler() }
+
+    private static func ler() -> [Voz] {
+        let casa = Ferramentas.casa, fm = FileManager.default, soCriadas = Ferramentas.outra != nil
         func tem(_ r: String) -> Bool { fm.fileExists(atPath: r + ".wav") && fm.fileExists(atPath: r + ".txt") }
+        func ficha(_ d: String) -> [String: Any]? { fm.contents(atPath: d + "/voz.json").flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
         var r: [Voz] = []
         let o = casa + "/video/Omnivoice/"
         let minha = ["pt": (ref: o + "ref-rovai-pt-24k", instruct: "male, middle-aged, low pitch", passos: 16),
                      "en": (ref: o + "ref-rovai-en-24k", instruct: "", passos: 32),
-                     "es": (ref: o + "ref-rovai-es-24k-corto", instruct: "", passos: 32)].filter { tem($0.value.ref) }
+                     "es": (ref: o + "ref-rovai-es-24k-corto", instruct: "", passos: 32)].filter { tem($0.value.ref) && !soCriadas }
         if !minha.isEmpty { r.append(Voz(id: "rovai", nome: "Marcelo Rovai", linguas: minha, perfil: "narracao")) }
+        // criadas no app: uma pasta por voz, um par de arquivos por língua
+        let c = Ferramentas.vozes.path
+        for n in ((try? fm.contentsOfDirectory(atPath: c)) ?? []).sorted() {
+            guard let j = ficha("\(c)/\(n)") else { continue }
+            var ls: [String: (ref: String, instruct: String, passos: Int)] = [:]
+            for l in ["pt", "en", "es"] where tem("\(c)/\(n)/\(l)") { ls[l] = (ref: "\(c)/\(n)/\(l)", instruct: "", passos: j["num_step"] as? Int ?? 32) }
+            if !ls.isEmpty { r.append(Voz(id: n, nome: j["nome"] as? String ?? n, linguas: ls, perfil: j["perfil"] as? String ?? "narracao")) }
+        }
         // personagens do skill video-voices: uma pasta por voz
         let d = casa + "/.claude/skills/video-voices/voices"
-        for n in ((try? fm.contentsOfDirectory(atPath: d)) ?? []).sorted() where tem("\(d)/\(n)/ref") {
-            guard let j = fm.contents(atPath: "\(d)/\(n)/voz.json").flatMap({ try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }) else { continue }
+        for n in (soCriadas ? [] : (try? fm.contentsOfDirectory(atPath: d)) ?? []).sorted() where tem("\(d)/\(n)/ref") {
+            guard let j = ficha("\(d)/\(n)") else { continue }
             r.append(Voz(id: n, nome: n == "mjrobot" ? "MJRoBot" : (j["nome"] as? String ?? n),
                          linguas: [(j["lingua"] as? String ?? "pt"): (ref: "\(d)/\(n)/ref", instruct: "", passos: j["num_step"] as? Int ?? 32)], perfil: j["perfil"] as? String ?? "limpa"))
         }
         return r
-    }()
+    }
     public static func com(_ id: String) -> Voz? { todas.first { $0.id == id } }
 }
 
@@ -108,8 +148,8 @@ public enum ErroNarracao: LocalizedError {
     case semPrograma, semVoz, falhou(String)
     public var errorDescription: String? {
         switch self {
-        case .semPrograma: return "Não achei o OmniVoice neste Mac (video/Omnivoice/venv)."
-        case .semVoz: return "Esta voz não tem amostra na língua escolhida."
+        case .semPrograma: return "Falta o programa de voz. Instale em Ajuda → Preparar este Mac…"
+        case .semVoz: return "Falta uma voz nesta língua. Crie em Ajuda → Vozes…"
         case .falhou(let m): return "A narração falhou: \(m)"
         }
     }
@@ -133,14 +173,13 @@ public actor Narrador {
 
     private func abrir() throws {
         if let p = processo, p.isRunning { return }
-        let py = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("video/Omnivoice/venv/bin/python")
-        guard let s = Self.script(), FileManager.default.isExecutableFile(atPath: py.path) else { throw ErroNarracao.semPrograma }
+        guard let s = Self.script(), let py = Ferramentas.pythonDaVoz else { throw ErroNarracao.semPrograma }
         signal(SIGPIPE, SIG_IGN)
         let p = Process(), i = Pipe(), o = Pipe(), e = Pipe()
         p.executableURL = py; p.arguments = ["-B", s.path]
         p.standardInput = i; p.standardOutput = o; p.standardError = e
         var amb = ProcessInfo.processInfo.environment
-        amb["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        amb["PATH"] = Ferramentas.caminho
         p.environment = amb
         let cauda = fim
         e.fileHandleForReading.readabilityHandler = { h in

@@ -31,7 +31,7 @@ extension Estado {
 
 @MainActor final class NomesEmEdicao: ObservableObject {
     /// Nomes das aulas dele, para começar; a pessoa edita e fica lembrado.
-    static let padrao = "XIAOML Kit, XIAO ESP32S3 Sense, Seeed Studio, SenseCraft AI, Edge Impulse, Arduino Nano 33 BLE Sense, TinyML, UNIFEI, IMU, Espressif, Xtensa, MNIST, MobileNet, Google Colab"
+    static var padrao: String { Voz.com("rovai") == nil ? "" : "XIAOML Kit, XIAO ESP32S3 Sense, Seeed Studio, SenseCraft AI, Edge Impulse, Arduino Nano 33 BLE Sense, TinyML, UNIFEI, IMU, Espressif, Xtensa, MNIST, MobileNet, Google Colab" }
     let lingua: String
     @Published var trocas: [TrocaNome] = []
     @Published var nomes: String { didSet { UserDefaults.standard.set(nomes, forKey: "nomesDasLegendas") } }

@@ -25,6 +25,7 @@ extension Estado {
         var n = novo
         if let u = projeto.narracoes.last { n.voz = u.voz; n.lingua = u.lingua; n.comLegenda = u.comLegenda }
         else if let l = projeto.lingua { n.lingua = l; if !(Voz.com(n.voz)?.idiomas.contains(l) ?? false), let v = Voz.todas.first(where: { $0.idiomas.contains(l) }) { n.voz = v.id } }
+        if Voz.com(n.voz) == nil { n.voz = Voz.padrao(n.lingua) }   // neste Mac a voz pode ser outra
         comecarArraste(); arrastar { $0.narracoes.append(n) }
     }
 

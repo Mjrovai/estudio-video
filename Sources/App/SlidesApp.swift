@@ -77,7 +77,7 @@ extension Estado {
             var r = Projeto.Atualizado()
             let antes = Dictionary(projeto.trilhas.flatMap(\.clipes).filter { $0.animacao != nil }.map { ($0.id, $0.arquivo) }, uniquingKeysWith: { a, _ in a })
             mudar { p in
-                r = p.atualizar(s.plano, imagem: img, tirar: tirar, voz: Voz.todas.first { $0.idiomas.contains(s.lingua) }?.id ?? "rovai", lingua: s.lingua)
+                r = p.atualizar(s.plano, imagem: img, tirar: tirar, voz: Voz.padrao(s.lingua), lingua: s.lingua)
                 p.apresentacao = s.arquivo.path
             }
             fecharSlides()

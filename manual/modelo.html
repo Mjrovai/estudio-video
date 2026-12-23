@@ -102,7 +102,9 @@ main section p,main li{color:var(--ink-soft)} main strong{color:var(--ink)} main
 figure{margin:18px 0 22px} figure img{display:block;width:100%;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
 figure.estreita{max-width:300px} figcaption{font-size:.85rem;color:var(--muted);margin-top:8px}
 .tab{overflow-x:auto} td:first-child{color:var(--ink)}
-@media print{.site-header,.indice{display:none}.colunas{display:block}figure,table{break-inside:avoid}h2,h3{break-after:avoid}body{background:#fff}}
+@page{size:A4;margin:16mm 15mm}
+@media print{.site-header,.indice{display:none}.colunas{display:block;margin-top:8px}.wrap{max-width:none;padding:0}.capa{padding:0}body{background:#fff;font-size:11.5pt;line-height:1.45}
+main h2{font-size:19pt}main h3{font-size:13.5pt;margin-top:20px}main section+section{margin-top:18px}h2,h3{break-after:avoid}figure,tr,li,.note{break-inside:avoid}figure{margin:12px 0 14px}figure img{box-shadow:none;width:auto;max-width:100%;max-height:105mm}figure.estreita img{max-height:150mm}.site-footer{margin-top:24px;background:none}}
 </style>
 </head>
 <body>

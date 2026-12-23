@@ -21,6 +21,8 @@ from numeros import numeros
 SR = 24000
 PARADO = 120          # segundos sem pedido até sair e liberar a memória
 PY_OUVIR = Path.home() / "miniconda3/bin/python"
+if "ESTUDIO_PROGRAMAS" in os.environ or not PY_OUVIR.exists() or "/Estudio/programas/" in sys.executable:
+    PY_OUVIR = Path(sys.executable)      # instalado pelo app: a voz e o Whisper estão no mesmo lugar
 OUVIR = """
 import sys, json, mlx_whisper
 r = {}
