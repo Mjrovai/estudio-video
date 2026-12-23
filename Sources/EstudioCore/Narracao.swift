@@ -127,7 +127,7 @@ public actor Narrador {
 
     static func script() -> URL? {
         let b = Bundle.main.bundleURL
-        return [Bundle.main.resourceURL?.appendingPathComponent("narrador"), b.appendingPathComponent("Estudio.app/Contents/Resources/narrador")]
+        return [Bundle.main.resourceURL?.appendingPathComponent("narrador"), b.appendingPathComponent("Estudio.app/Contents/Resources/narrador"), URL(fileURLWithPath: "/Applications/Estudio.app/Contents/Resources/narrador")]
             .compactMap { $0?.appendingPathComponent("narrador.py") }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 

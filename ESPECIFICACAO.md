@@ -225,3 +225,7 @@ Se o modelo não responde a uma legenda, o app pergunta de novo sem JSON; se ain
 ### Exportar uma aula
 
 "Aula 1080p" (3 Mbit/s): numa gravação do Meet em 720p, o Original 1080p dá 3,4 GB para 51 min sem ganho visível. As legendas saem ao lado do vídeo em SRT e VTT, uma por língua.
+
+## Instalação (23/12/2026)
+
+Versão 1.0, com ícone próprio (`Recursos/icone/gera_icone.py`), em `/Applications/Estudio.app`. `./instalar.sh` compila e troca o app, só com ele fechado; a versão anterior fica em `build/anterior/`.

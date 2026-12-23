@@ -8,6 +8,7 @@ rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Estudio "$APP/Contents/MacOS/Estudio"
 cp .build/release/estudio-cli build/estudio-cli
 cp -R Recursos/apresentacao Recursos/narrador "$APP/Contents/Resources/"; rm -rf "$APP/Contents/Resources/narrador/__pycache__"
+cp Recursos/icone/Estudio.icns "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -17,8 +18,9 @@ cat > "$APP/Contents/Info.plist" <<P
   <key>CFBundleIdentifier</key><string>com.mjrovai.estudio</string>
   <key>CFBundleExecutable</key><string>Estudio</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>$(git rev-list --count HEAD)</string>
+  <key>CFBundleIconFile</key><string>Estudio</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
@@ -32,4 +34,4 @@ cat > "$APP/Contents/Info.plist" <<P
 </dict></plist>
 P
 codesign --force --sign - "$APP"
-echo "pronto: $PWD/$APP"
+echo "pronto: $APP"

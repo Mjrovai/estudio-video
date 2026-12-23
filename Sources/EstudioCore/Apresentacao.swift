@@ -103,7 +103,7 @@ public enum Apresentacao {
 
     static func script() throws -> URL {
         let b = Bundle.main.bundleURL
-        guard let u = [Bundle.main.resourceURL, b.appendingPathComponent("Estudio.app/Contents/Resources")]
+        guard let u = [Bundle.main.resourceURL, b.appendingPathComponent("Estudio.app/Contents/Resources"), URL(fileURLWithPath: "/Applications/Estudio.app/Contents/Resources")]
             .compactMap({ $0?.appendingPathComponent("apresentacao/notas.py") }).first(where: { FileManager.default.fileExists(atPath: $0.path) }) else { throw ErroApresentacao.falhou("falta notas.py no app") }
         return u
     }
