@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 swift build -c release
-APP=build/Estudio.app
+APP=${APP:-build/Estudio.app}
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Estudio "$APP/Contents/MacOS/Estudio"
 cp .build/release/estudio-cli build/estudio-cli

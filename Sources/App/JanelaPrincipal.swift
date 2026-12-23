@@ -72,8 +72,9 @@ struct Transporte: View {
     /// `curto`: os que têm tecla conhecida ficam só com o ícone, para sobrar lugar para os nomes dos outros.
     func botoes(curto: Bool = false) -> some View {
         HStack(spacing: 9) {
-            Button { e.irPara(0) } label: { Image(systemName: "backward.end.fill") }.help("Início")
+            Button { e.irPara(0) } label: { Image(systemName: "backward.end.fill") }.help("Início (Home)")
             Button { e.tocarPausar() } label: { Image(systemName: e.tocando ? "pause.fill" : "play.fill").frame(width: 18) }.help("Tocar ou pausar (espaço)")
+            Button { e.player.pause(); e.irPara(e.projeto.duracao) } label: { Image(systemName: "forward.end.fill") }.help("Fim (End)")
             Text(relogio(e.cabeca, fps: e.projeto.formato.fps) + "  /  " + relogio(e.projeto.duracao, fps: e.projeto.formato.fps))
                 .font(.system(.body, design: .monospaced)).lineLimit(1).fixedSize()
             Divider().frame(height: 16)

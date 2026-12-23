@@ -206,7 +206,7 @@ final class Estado: ObservableObject {
                 reforcoPlayer = m.reforcoDB
                 let taxa = player.rate
                 player.replaceCurrentItem(with: item)
-                await player.seek(to: CMTime(seconds: cabeca, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                await player.seek(to: CMTime(seconds: quadroVisto, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
                 if taxa != 0 { player.rate = taxa }
                 if let m = erroMontagem, mensagem == m { mensagem = nil }   // só tira o erro que já foi resolvido
                 erroMontagem = nil
@@ -247,9 +247,11 @@ final class Estado: ObservableObject {
         player.pause(); irPara(t)
     }
 
+    /// O instante que o player mostra: no fim, o último quadro (depois dele não há imagem).
+    var quadroVisto: Double { min(cabeca, max(0, projeto.duracao - 1 / Double(projeto.formato.fps))) }
     func irPara(_ t: Double) {
         cabeca = max(0, min(t, projeto.duracao))
-        player.seek(to: CMTime(seconds: cabeca, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        player.seek(to: CMTime(seconds: quadroVisto, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     /// Confere se o player está aplicando o volume dos clipes (pelo tap) e avisa na barra se não estiver.

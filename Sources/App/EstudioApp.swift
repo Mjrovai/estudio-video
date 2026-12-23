@@ -253,6 +253,7 @@ struct EstudioApp: App {
             CommandMenu("Linha do tempo") {
                 Button(estado.tocando ? "Pausar  (espaço)" : "Tocar  (espaço)") { estado.tocarPausar() }
                 Button("Voltar ao início  (Home)") { estado.irPara(0) }
+                Button("Ir para o fim  (End)") { estado.irPara(estado.projeto.duracao) }
                 Button("Recuar 1 quadro  (←, com ⇧ 1 s)") { estado.irPara(estado.cabeca - 1.0 / Double(estado.projeto.formato.fps)) }
                 Button("Avançar 1 quadro  (→, com ⇧ 1 s)") { estado.irPara(estado.cabeca + 1.0 / Double(estado.projeto.formato.fps)) }
                 Divider()
