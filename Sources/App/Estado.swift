@@ -803,10 +803,11 @@ final class Estado: ObservableObject {
                     Task { @MainActor in self.exportando = f }
                 }
                 exportando = nil
-                mensagem = r.aviso ?? String(format: "Exportado em %.0f s: %@ (pico do som %.1f dBFS)", Date().timeIntervalSince(inicio), saida.lastPathComponent, r.picoDB)
+                mensagem = String(format: "Exportado em %.0f s: %@ (pico do som %.1f dBFS)", Date().timeIntervalSince(inicio), saida.lastPathComponent, r.picoDB)
                 // legendas de todas as línguas ao lado do vídeo: video.pt.srt, video.pt.vtt…
                 let legs = gravarLegendas(base: saida.deletingPathExtension())
-                if !legs.isEmpty, r.aviso == nil { mensagem! += " · \(legs.count / 2) língua(s) em SRT e VTT · " + (legenda.map { "legenda \($0) na imagem" } ?? "sem legenda na imagem") }
+                if !legs.isEmpty { mensagem! += " · \(legs.count / 2) língua(s) em SRT e VTT · " + (legenda.map { "legenda \($0) na imagem" } ?? "sem legenda na imagem") }
+                if let a = r.aviso { mensagem! += " · " + a }
                 if mostrar { NSWorkspace.shared.activateFileViewerSelecting([saida]) }
             } catch {
                 exportando = nil

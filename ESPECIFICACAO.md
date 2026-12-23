@@ -221,3 +221,7 @@ Corrigir nomes…: o modelo local lê as legendas em blocos de 60 e sugere troca
 ### Tradução que não perde tudo
 
 Se o modelo não responde a uma legenda, o app pergunta de novo sem JSON; se ainda faltar (até 5%), ela fica no original e a mensagem dá o tempo. Se uma língua falha, a que já ficou pronta entra no projeto. Medido na aula 17c (833 legendas, Splash): cerca de 2 minutos por língua.
+
+### Exportar uma aula
+
+"Aula 1080p" (3 Mbit/s): numa gravação do Meet em 720p, o Original 1080p dá 3,4 GB para 51 min sem ganho visível. As legendas saem ao lado do vídeo em SRT e VTT, uma por língua.

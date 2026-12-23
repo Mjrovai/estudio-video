@@ -41,7 +41,7 @@ final class Contador: @unchecked Sendable { var v = -1 }
             case "exporta":
                 guard args.count >= 3 else { uso() }
                 let saida = URL(fileURLWithPath: args[2]).standardizedFileURL
-                let pre: Predefinicao = args.contains("--celular") ? .celular : .original
+                let pre: Predefinicao = args.contains("--celular") ? .celular : args.contains("--aula") ? .aula : .original
                 let t0 = Date()
                 let ultimo = Contador()
                 let r = try await Exportador.exportar(p, pasta: pasta, para: saida, predefinicao: pre) { f in

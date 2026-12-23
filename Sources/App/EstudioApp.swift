@@ -122,7 +122,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 vista.cacheDisplay(in: vista.bounds, to: rep)
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: destino + ".menu.png"))
             }
-            estado.exportar(.celular, para: URL(fileURLWithPath: x[0]), legenda: menu.selectedItem?.representedObject as? String, mostrar: false)
+            estado.exportar(x[0].contains("aula") ? .aula : .celular, para: URL(fileURLWithPath: x[0]), legenda: menu.selectedItem?.representedObject as? String, mostrar: false)
         }
         // ESTUDIO_PULA=300,0: depois de aberta a janela, leva o cursor a esses tempos, um por segundo (testa a rolagem)
         for (k, t) in (amb["ESTUDIO_PULA"] ?? "").split(separator: ",").compactMap({ Double($0) }).enumerated() {
@@ -245,7 +245,7 @@ struct EstudioApp: App {
                 Button("Criar versão em outra língua…") { estado.folhaVersao = true }.disabled(estado.projeto.duracao == 0 || estado.narrando != nil)
                 Divider()
                 ForEach(Predefinicao.todas, id: \.nome) { pre in
-                    Button("Exportar \(pre.nome)…") { estado.exportar(pre) }.disabled(estado.exportando != nil)
+                    Button("Exportar \(pre.nome)\(pre.nome.contains("Aula") ? " (YouTube)" : "")…") { estado.exportar(pre) }.disabled(estado.exportando != nil)
                 }
             }
             CommandGroup(replacing: .undoRedo) {

@@ -11,7 +11,9 @@ public struct Predefinicao: Sendable {
 
     public static let original = Predefinicao(nome: "Original 1080p", largura: 1920, altura: 1080, bitsVideo: 16_000_000, bitsAudio: 192_000)
     public static let celular = Predefinicao(nome: "Celular 720p", largura: 1280, altura: 720, bitsVideo: 520_000, bitsAudio: 96_000)
-    public static let todas = [original, celular]
+    /// Aula gravada (tela, slides, quase sem movimento): 1080p para o YouTube, com um quinto do tamanho do original.
+    public static let aula = Predefinicao(nome: "Aula 1080p", largura: 1920, altura: 1080, bitsVideo: 3_000_000, bitsAudio: 160_000)
+    public static let todas = [original, aula, celular]
 }
 
 public enum ErroExportacao: LocalizedError {
