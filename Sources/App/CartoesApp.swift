@@ -17,12 +17,13 @@ struct EscolhaCartao: Equatable {
 
 extension Estado {
     /// Põe, troca ou tira os dois cartões, num desfazer só. As imagens vão para a pasta do projeto.
-    func porCartoes(_ ab: EscolhaCartao, _ fe: EscolhaCartao) {
+    func porCartoes(_ ab: EscolhaCartao, _ fe: EscolhaCartao, slides: String? = nil) {
         var arquivos: [Cartao.Tipo: String] = [:]
         do { for (t, x) in [(Cartao.Tipo.abertura, ab), (.fechamento, fe)] { if x.usar, let u = x.imagem { arquivos[t] = try guardarCartao(u, t) } } }
         catch { mensagem = "Não consegui guardar a imagem: \(error.localizedDescription)"; return }
         let antes = projeto, base = pasta
         mudar { p in
+            if let slides { p.slidesDaAula = slides }
             for (t, x) in [(Cartao.Tipo.abertura, ab), (.fechamento, fe)] {
                 guard let a = arquivos[t] else { p.tirarCartao(t); continue }
                 // sem gesto escolhido: fica o movimento que a pessoa ajustou à mão
@@ -56,6 +57,7 @@ extension Estado {
     @Published var lendo: String?
     @Published var erro: String?
     @Published var slides: String?
+    var origem: String?
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent("estudio-cartoes-" + UUID().uuidString)
     private var tarefa: Task<Void, Never>?
 
@@ -92,7 +94,7 @@ extension Estado {
                 let r = try await Apresentacao.ler(p, destino: destino, soPontas: true) { _, etapa in Task { @MainActor in if self.lendo != nil { self.lendo = etapa } } }
                 if Task.isCancelled { return }
                 ab.imagem = r.slides.first?.imagem; fe.imagem = r.slides.last?.imagem; ab.usar = true; fe.usar = r.slides.count > 1
-                slides = p.lastPathComponent; lendo = nil
+                slides = p.lastPathComponent; origem = p.path; lendo = nil
             } catch { if !Task.isCancelled { erro = error.localizedDescription; lendo = nil } }
         }
         tarefa = t; return t
@@ -125,7 +127,7 @@ struct FolhaCartoes: View {
                 if tem { Button("Tirar os dois", role: .destructive) { fechar { var a = m.ab, f = m.fe; a.usar = false; f.usar = false; e.porCartoes(a, f) } } }
                 Spacer()
                 Button("Cancelar") { fechar {} }.keyboardShortcut(.cancelAction)
-                Button(tem ? "Atualizar" : "Pôr no vídeo") { m.lembrar(); fechar { e.porCartoes(m.ab, m.fe) } }
+                Button(tem ? "Atualizar" : "Pôr no vídeo") { m.lembrar(); fechar { e.porCartoes(m.ab, m.fe, slides: m.origem) } }
                     .keyboardShortcut(.defaultAction).disabled(m.lendo != nil || !((m.ab.usar && m.ab.imagem != nil) || (m.fe.usar && m.fe.imagem != nil)))
             }
         }

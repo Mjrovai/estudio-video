@@ -50,6 +50,11 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 }
                 print(String(format: "exportado: %@ (%@) em %.0f s; pico do som %.1f dBFS, reforço %.1f dB", saida.path, pre.nome, Date().timeIntervalSince(t0), r.picoDB, r.reforcoDB))
                 if let a = r.aviso { print(a) }
+            case "legendas-aula":   // teste: as legendas da primeira gravação analisada, em SRT
+                guard args.count >= 3, let g = p.gravacoes.first else { uso() }
+                let itens = p.legendasDaFala(g, g.arquivo)
+                try ArquivoLegenda.srt(itens).write(to: URL(fileURLWithPath: args[2]), atomically: true, encoding: .utf8)
+                print("\(itens.count) legendas; com aviso de leitura: \(itens.filter { Traducao.aviso($0) != nil }.count)")
             case "legendas":
                 // grava SRT e VTT de cada língua do projeto: base.pt.srt, base.pt.vtt…
                 guard args.count >= 3 else { uso() }

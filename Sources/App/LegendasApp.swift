@@ -178,6 +178,7 @@ struct MenuLegendas: View {
     var body: some View {
         Button("Nova legenda no cursor") { e.novaLegenda() }
         Button("Gerar legendas da fala…") { e.folhaFala = true }.disabled(e.transcrevendo != nil)
+        Button("Corrigir nomes…") { e.abrirNomes() }.disabled(e.projeto.legendas.isEmpty)
         Button("Traduzir legendas…") { e.folhaTraducao = true }.disabled(e.projeto.legendas.isEmpty || e.traduzindo != nil)
         Button("Revisar tradução…") { e.abrirRevisao() }.disabled(e.projeto.legendas.count < 2)
         Button("Importar legendas (.srt)…") { e.importarLegendas() }
@@ -374,6 +375,7 @@ struct SecaoLegendasProjeto: View {
         }
         Button { e.folhaFala = true } label: { Label("Gerar da fala…", systemImage: "waveform.badge.mic") }.disabled(e.transcrevendo != nil)
         if !e.projeto.legendas.isEmpty {
+            Button { e.abrirNomes() } label: { Label("Corrigir nomes…", systemImage: "textformat.abc.dottedunderline") }.help("Nomes e siglas que saíram escritos pelo som")
             HStack {
                 Button { e.folhaTraducao = true } label: { Label("Traduzir…", systemImage: "character.bubble") }.disabled(e.traduzindo != nil)
                 Button("Revisar…") { e.abrirRevisao() }.disabled(e.projeto.legendas.count < 2).help("Original e tradução lado a lado")

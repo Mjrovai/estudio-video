@@ -52,6 +52,17 @@ struct FolhaFala: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Gerar legendas da fala").font(.headline)
             Text("O Whisper deste Mac ouve as trilhas e escreve as legendas. Nada sai para a internet.").font(.caption).foregroundStyle(.secondary)
+            if let g = e.transcrita {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Esta gravação já foi ouvida em Limpar gravação.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("As legendas saem na hora, só do que ficou no vídeo. Em seguida o app procura nomes escritos errado e mostra a lista para você conferir.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button("Criar legendas em \(Traducao.nomeDaLingua(g.lingua))") {
+                        e.folhaFala = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { let n = e.projeto.legendas; e.legendasDaGravacao(); if e.projeto.legendas != n { e.abrirNomes(procurar: true) } }
+                    }.buttonStyle(.borderedProminent).controlSize(.large)
+                }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 8).fill(Color.gray.opacity(0.1)))
+                Text("Ou ouvir tudo de novo:").font(.callout.bold())
+            }
             Picker("Língua falada", selection: $lingua.v) {
                 Text("Português").tag("pt"); Text("Inglês").tag("en"); Text("Espanhol").tag("es")
             }.pickerStyle(.segmented)
@@ -76,10 +87,10 @@ struct FolhaFala: View {
             HStack {
                 Spacer()
                 Button("Cancelar") { e.folhaFala = false }.keyboardShortcut(.cancelAction)
-                Button("Gerar") {
+                Button(e.transcrita == nil ? "Gerar" : "Ouvir de novo") {
                     e.folhaFala = false
                     e.gerarLegendas(trilhas: trilhas.v, lingua: lingua.v, nomes: nomes.trimmingCharacters(in: .whitespacesAndNewlines))
-                }.keyboardShortcut(.defaultAction).disabled(trilhas.v.isEmpty)
+                }.disabled(trilhas.v.isEmpty)
             }
         }
         .padding(20).frame(width: 440)

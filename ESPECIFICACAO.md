@@ -211,3 +211,9 @@ Linha do tempo → Abertura e fechamento… (também no painel da direita e no b
 O padrão reproduz as aulas editadas do Marcelo (medido em "Class 1" e "Class 17"): 4 s, sem som, movimento de aproximação; zoom borrado de 0,5 s para a aula; corte seco para o cartão final. Tudo pode ser mudado; as escolhas ficam lembradas.
 
 `Clipe.cartao` marca o clipe. A abertura empurra o vídeo com títulos, legendas e marcadores; cortar ou devolver trechos em Limpar gravação não encurta nem divide os cartões. O zoom borrado passa pelo `Compositor` (exportação medida: 89 s de vídeo em 6 s).
+
+## Legendas da aula e nomes (23/12/2026)
+
+Numa gravação já analisada em Limpar gravação, "Gerar legendas da fala…" oferece criar as legendas na hora com a transcrição que já existe (só do que ficou no vídeo, no tempo da linha do tempo).
+
+Corrigir nomes…: o modelo local lê as legendas em blocos de 60 e sugere trocas de nomes e siglas escritos pelo som. Recebe a lista de nomes da pessoa e as siglas dos slides (`slides_da_aula`, gravado ao pôr a abertura). Vêm marcadas só as trocas por um nome da lista que soa parecido; o resto fica para a pessoa decidir. Nada muda antes de Corrigir. Medido na aula 17c: 833 legendas em 9 s, cerca de 60 sugestões.

@@ -25,15 +25,18 @@ public struct Projeto: Codable, Equatable, Sendable {
     public var lingua: String?
     /// O .pptx de onde vieram os slides.
     public var apresentacao: String?
+    /// O .pptx de uma aula gravada: de onde vieram a abertura e o fechamento, e os nomes para as legendas.
+    public var slidesDaAula: String?
 
     public init(nome: String, formato: Formato = Formato(), trilhas: [Trilha] = [], midias: [String] = []) {
         self.nome = nome; self.formato = formato; self.trilhas = trilhas; self.midias = midias
     }
 
-    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, titulos, narracoes, gravacoes, lingua, apresentacao, legendaQueimada = "legenda_queimada" }
+    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, titulos, narracoes, gravacoes, lingua, apresentacao, slidesDaAula = "slides_da_aula", legendaQueimada = "legenda_queimada" }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         apresentacao = try c.decodeIfPresent(String.self, forKey: .apresentacao)
+        slidesDaAula = try c.decodeIfPresent(String.self, forKey: .slidesDaAula)
         versao = try c.decodeIfPresent(Int.self, forKey: .versao) ?? 1
         nome = try c.decode(String.self, forKey: .nome)
         formato = try c.decodeIfPresent(Formato.self, forKey: .formato) ?? Formato()

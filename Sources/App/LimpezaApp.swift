@@ -179,6 +179,7 @@ extension Estado {
         if let o = vigia { player.removeTimeObserver(o); vigia = nil }
         player.pause(); tocando = false
     }
+    func pararEm(_ t: Double) { quando(t) { self.pararTrecho() } }
     private func quando(_ t: Double, _ f: @escaping @MainActor () -> Void) {
         if let o = vigia { player.removeTimeObserver(o) }
         vigia = player.addBoundaryTimeObserver(forTimes: [NSValue(time: CMTime(seconds: t, preferredTimescale: 600))], queue: .main) { MainActor.assumeIsolated { f() } }
@@ -205,7 +206,8 @@ extension Estado {
 
     /// Legendas do que ficou, com as palavras já ouvidas.
     func legendasDaGravacao() {
-        guard let a = limpandoAgora, let g = gravacao else { return }
+        guard let g = gravacao ?? transcrita else { return }
+        let a = g.arquivo
         let itens = projeto.legendasDaFala(g, a)
         guard !itens.isEmpty else { return }
         let tinha = projeto.legendas.contains { $0.lingua == g.lingua && !$0.itens.isEmpty }
@@ -214,7 +216,7 @@ extension Estado {
             q.addButton(withTitle: "Trocar"); q.addButton(withTitle: "Cancelar"); if q.runModal() != .alertFirstButtonReturn { return }
         }
         mudar { p in p.legendas.removeAll { $0.lingua == g.lingua }; p.legendas.append(Legendas(lingua: g.lingua, itens: itens)) }
-        linguaVista = g.lingua; mensagem = "\(itens.count) legendas em \(g.lingua) criadas. Confira nomes e números."
+        linguaVista = g.lingua; mensagem = "\(itens.count) legendas em \(g.lingua) criadas. Confira os nomes e os números."
     }
 }
 
@@ -287,6 +289,7 @@ struct JanelaLimpeza: View {
             Button { e.refazerUltima() } label: { Image(systemName: "arrow.uturn.forward") }.disabled(!e.podeRefazer).help("Refazer")
             Menu("Mais") {
                 Button("Criar legendas do que ficou") { e.legendasDaGravacao() }
+                Button("Corrigir nomes nas legendas…") { e.abrirNomes() }.disabled(e.projeto.legendas.isEmpty)
                 Button("Analisar de novo…") { refazer.v = true }
             }.fixedSize()
             if p.isEmpty { Button("Aplicar cortes") {}.disabled(true).help("Marque primeiro o que cortar") }

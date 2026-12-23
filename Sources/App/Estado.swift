@@ -42,6 +42,8 @@ final class Estado: ObservableObject {
     var janelaRoteiro: NSWindow?
     var janelaAnimacao: NSWindow?
     var janelaLimpeza: NSWindow?
+    var janelaNomes: NSWindow?
+    var nomesAbertos: NomesEmEdicao?
     @Published var limpando: String?           // gravação aberta em Limpar gravação
     var vigia: Any?                            // para o player no fim de um trecho
     @Published var animando: String?         // clipe na janela Animação

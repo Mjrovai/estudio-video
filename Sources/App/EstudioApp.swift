@@ -60,6 +60,7 @@ final class Delegado: NSObject, NSApplicationDelegate {
             estado.fecharSlides() } }
         if let q = amb["ESTUDIO_COPIA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarCopia(estado, q) } }
         if let v = amb["ESTUDIO_CARTOES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarCartoes(estado, URL(fileURLWithPath: v), destino) } }
+        if let v = amb["ESTUDIO_NOMES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarNomes(estado, URL(fileURLWithPath: v), destino) } }
         if amb["ESTUDIO_QUEDA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarQueda(estado) } }
         if amb["ESTUDIO_LIMPA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarLimpeza(estado, destino) } }
         if let v = amb["ESTUDIO_ANIMA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarAnimacao(estado, v) } }
@@ -280,6 +281,7 @@ struct EstudioApp: App {
                 Button("Limpar gravação…") { estado.abrirLimpeza() }.disabled(estado.gravaveis.isEmpty)
                 Button("Abertura e fechamento…") { estado.folhaCartoes = true }.disabled(estado.projeto.trilhas.allSatisfy { $0.clipes.isEmpty })
                 Button("Gerar legendas da fala…") { estado.folhaFala = true }.disabled(estado.transcrevendo != nil)
+                Button("Corrigir nomes nas legendas…") { estado.abrirNomes() }.disabled(estado.projeto.legendas.isEmpty)
                 Button("Traduzir legendas…") { estado.folhaTraducao = true }.disabled(estado.projeto.legendas.isEmpty || estado.traduzindo != nil)
                 Button("Revisar tradução…") { estado.abrirRevisao() }.disabled(estado.projeto.legendas.count < 2)
                 Button("Nova legenda no cursor") { estado.novaLegenda() }
