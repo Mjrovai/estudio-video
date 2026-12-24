@@ -8,7 +8,7 @@ import ImageIO
 //   estudio exporta projeto.json saida.mp4 [--celular]
 
 func uso() -> Never {
-    print("Uso:\n  estudio info projeto.json\n  estudio exporta projeto.json saida.mp4 [--celular]\n  estudio quadro projeto.json imagem.jpg [segundos]")
+    print("Uso:\n  estudio info projeto.json\n  estudio exporta projeto.json saida.mp4 [--celular]\n  estudio quadro projeto.json imagem.jpg [segundos]\n  estudio narra projeto.json [\"IA = iá\"] [--refaz id,id] [--tomadas 3]")
     exit(2)
 }
 
@@ -56,6 +56,25 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 let u = URL(fileURLWithPath: args[2]).standardizedFileURL
                 if let t = args.dropFirst(3).first.flatMap(Double.init) { try FotoDoVideo.gravar(try await FotoDoVideo.imagem(p, pasta: pasta, em: t, largura: 1920, altura: 1080), em: u); print(u.path) }
                 else { let m = try await FotoDoVideo.miniatura(p, pasta: pasta); try FotoDoVideo.gravar(m.imagem, em: u); print(u.path, String(format: "em %.2f s", m.em)) }
+            case "narra":
+                // gera as vozes que faltam e grava o próprio projeto.json, sem abrir o app: narra projeto.json ["IA = iá, …"] [--refaz id,id] [--tomadas 3]
+                func opcao(_ n: String) -> String? { args.firstIndex(of: n).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+                var q = p; let refaz = Set((opcao("--refaz") ?? "").components(separatedBy: ",")), tomadas = max(1, opcao("--tomadas").flatMap(Int.init) ?? 3)
+                // as pronúncias da pessoa, guardadas pelo app, e as deste projeto
+                var trocas = Narrador.trocas(UserDefaults(suiteName: "com.mjrovai.estudio")?.string(forKey: "pronuncia") ?? "IA = iá, MJRoBot = ême jota rôbóti")
+                if args.count > 2, !args[2].hasPrefix("--") { trocas.merge(Narrador.trocas(args[2])) { $1 } }
+                let fila = q.narracoes.filter { $0.falta || (refaz.contains($0.id) && !$0.vazia) }.sorted { q.comeco($0) < q.comeco($1) }
+                let destino = pasta.appendingPathComponent("midias"), t0 = Date()
+                try FileManager.default.createDirectory(at: destino, withIntermediateDirectories: true)
+                for (k, n) in fila.enumerated() {
+                    print("\(k + 1) de \(fila.count): \(n.id)"); fflush(stdout)
+                    let r = try await Narrador.unico.gerar([n], pasta: destino, tomadas: tomadas, trocas: n.lingua == "pt" ? trocas : [:], semente: refaz.contains(n.id) ? .random(in: 1...900_000) : 0, cabe: q.cabe(n)) { _, _ in }
+                    guard let f = r.first else { continue }
+                    for a in q.por(f, assinatura: n.assinatura, arquivo: "midias/" + f.arquivo.lastPathComponent) { print("  aviso:", a) }
+                    if let d = f.duvida { print("  ouvir:", d.replacingOccurrences(of: "\n", with: " / ")) }
+                    try q.gravar(url)   // a cada fala: parar no meio não perde o que já foi feito
+                }
+                print(String(format: "%d vozes em %.0f s; %.1f s de vídeo", fila.count, Date().timeIntervalSince(t0), q.duracao))
             case "legendas-aula":   // teste: as legendas da primeira gravação analisada, em SRT
                 guard args.count >= 3, let g = p.gravacoes.first else { uso() }
                 let itens = p.legendasDaFala(g, g.arquivo)
