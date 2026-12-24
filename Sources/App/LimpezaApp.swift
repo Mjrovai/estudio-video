@@ -251,7 +251,7 @@ struct JanelaLimpeza: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Limpar gravação").font(.title2.bold())
             Text((a as NSString).lastPathComponent).foregroundStyle(.secondary).lineLimit(2)
-            Text("O Estúdio ouve a gravação e sugere o que cortar: pausas, repetições, avisos, problemas técnicos e trechos pessoais. Você decide cada um. Nada sai para a internet, e o arquivo original não muda.")
+            Text("O Video Editor Studio ouve a gravação e sugere o que cortar: pausas, repetições, avisos, problemas técnicos e trechos pessoais. Você decide cada um. Nada sai para a internet, e o arquivo original não muda.")
                 .fixedSize(horizontal: false, vertical: true)
             if e.gravaveis.count > 1 { Picker("Gravação", selection: Binding(get: { a }, set: { e.limpando = $0 })) { ForEach(e.gravaveis, id: \.self) { Text(($0 as NSString).lastPathComponent).tag($0) } } }
             Picker("Língua falada", selection: $lingua) { Text("Português").tag("pt"); Text("Inglês").tag("en"); Text("Espanhol").tag("es") }.pickerStyle(.segmented)

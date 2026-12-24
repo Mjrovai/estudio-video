@@ -3,12 +3,12 @@ import EstudioCore
 import AVFoundation
 import ImageIO
 
-// Linha de comando do Estúdio: conferir e exportar um projeto sem abrir o app.
+// Linha de comando do Video Editor Studio: conferir e exportar um projeto sem abrir o app.
 //   estudio info projeto.json
 //   estudio exporta projeto.json saida.mp4 [--celular]
 
 func uso() -> Never {
-    print("Uso:\n  estudio info projeto.json\n  estudio exporta projeto.json saida.mp4 [--celular]")
+    print("Uso:\n  estudio info projeto.json\n  estudio exporta projeto.json saida.mp4 [--celular]\n  estudio quadro projeto.json imagem.jpg [segundos]")
     exit(2)
 }
 
@@ -50,6 +50,12 @@ final class Contador: @unchecked Sendable { var v = -1 }
                 }
                 print(String(format: "exportado: %@ (%@) em %.0f s; pico do som %.1f dBFS, reforço %.1f dB", saida.path, pre.nome, Date().timeIntervalSince(t0), r.picoDB, r.reforcoDB))
                 if let a = r.aviso { print(a) }
+                print("miniatura:", try await FotoDoVideo.gravarMiniatura(p, pasta: pasta, video: saida).path)
+            case "quadro":   // imagem do instante pedido, em 1080p; sem instante, a miniatura
+                guard args.count >= 3 else { uso() }
+                let u = URL(fileURLWithPath: args[2]).standardizedFileURL
+                if let t = args.dropFirst(3).first.flatMap(Double.init) { try FotoDoVideo.gravar(try await FotoDoVideo.imagem(p, pasta: pasta, em: t, largura: 1920, altura: 1080), em: u); print(u.path) }
+                else { let m = try await FotoDoVideo.miniatura(p, pasta: pasta); try FotoDoVideo.gravar(m.imagem, em: u); print(u.path, String(format: "em %.2f s", m.em)) }
             case "legendas-aula":   // teste: as legendas da primeira gravação analisada, em SRT
                 guard args.count >= 3, let g = p.gravacoes.first else { uso() }
                 let itens = p.legendasDaFala(g, g.arquivo)

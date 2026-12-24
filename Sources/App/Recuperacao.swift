@@ -17,7 +17,7 @@ struct Copia: Codable {
     /// Nos testes só com uma pasta própria, para não oferecer projetos de teste a quem usa o app.
     static var ligada: Bool { let a = ProcessInfo.processInfo.environment; return a["ESTUDIO_CAPTURA"] == nil || a["ESTUDIO_RECUPERA"] != nil }
 
-    /// Cópias deixadas por um Estúdio que já não está rodando, da mais nova para a mais antiga.
+    /// Cópias deixadas por um Video Editor Studio que já não está rodando, da mais nova para a mais antiga.
     static func deixadas() -> [(arquivo: URL, copia: Copia)] {
         guard ligada else { return [] }
         let fs = (try? FileManager.default.contentsOfDirectory(at: pasta, includingPropertiesForKeys: nil)) ?? []
@@ -26,7 +26,7 @@ struct Copia: Codable {
             return c.pid != getpid() && viva(c.pid) ? nil : (f, c)
         }.sorted { $0.1.data > $1.1.data }
     }
-    /// O número do processo pode ter sido reaproveitado por outro programa: só conta se for um Estúdio.
+    /// O número do processo pode ter sido reaproveitado por outro programa: só conta se for um Video Editor Studio.
     private static func viva(_ p: pid_t) -> Bool { kill(p, 0) == 0 && NSRunningApplication(processIdentifier: p)?.localizedName?.hasPrefix("Est") == true }
 }
 
@@ -67,7 +67,7 @@ extension Estado {
         let h = DateFormatter(); h.locale = Locale(identifier: "pt_BR"); h.dateFormat = "dd/MM 'às' HH:mm"
         let a = NSAlert()
         a.messageText = "Recuperar o trabalho em \(nome)?"
-        a.informativeText = "O Estúdio fechou sem salvar. Há uma cópia automática de \(h.string(from: c.data)). Recuperar não muda o projeto salvo até você usar ⌘S."
+        a.informativeText = "O Video Editor Studio fechou sem salvar. Há uma cópia automática de \(h.string(from: c.data)). Recuperar não muda o projeto salvo até você usar ⌘S."
         a.addButton(withTitle: "Recuperar"); a.addButton(withTitle: "Agora não"); a.addButton(withTitle: "Apagar a cópia")
         switch a.runModal() {
         case .alertFirstButtonReturn: recuperar(f, c)

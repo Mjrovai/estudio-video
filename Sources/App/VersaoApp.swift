@@ -36,7 +36,7 @@ extension Estado {
                 }
                 abrir(destino)
                 mensagem = (mensagem.map { $0 + " " } ?? "") + resumo + (projeto.narracoes.isEmpty ? "" : " Revise e gere a voz.")
-                if projeto.narracoes.contains(where: { $0.clipe != nil }) { abrirRoteiro() }
+                if projeto.narracoes.contains(where: \.noRoteiro) { abrirRoteiro() }
             } catch { mensagem = Task.isCancelled || error is CancellationError ? "Versão cancelada. Nada foi criado." : "Não criei a versão: \(error.localizedDescription)" }
         }
     }

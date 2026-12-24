@@ -11,7 +11,7 @@ struct JanelaPrincipal: View {
                 Biblioteca()
                     .frame(minWidth: 180, idealWidth: 240, maxWidth: 420)
                 VStack(spacing: 0) {
-                    Player(player: e.player)
+                    Player(player: e.telaCheia ? nil : e.player)
                         .background(Color.black)
                         .overlay { SobrePip() }
                         .overlay { SobreTitulos() }
@@ -31,6 +31,7 @@ struct JanelaPrincipal: View {
         .sheet(isPresented: $e.folhaCartoes) { FolhaCartoes().environmentObject(e) }
         .sheet(isPresented: $e.folhaPreparar) { FolhaPreparar().environmentObject(e) }
         .sheet(isPresented: $e.folhaVozes) { FolhaVozes().environmentObject(e) }
+        .sheet(isPresented: $e.folhaTrocarVoz) { FolhaTrocarVoz().environmentObject(e) }
         .sheet(isPresented: $e.folhaVersao) { FolhaVersao().environmentObject(e) }
         .sheet(isPresented: $e.folhaTraducao) { FolhaTraducao().environmentObject(e) }
         .navigationTitle(e.nomeProjeto + (e.modificado ? " — editado" : ""))
@@ -49,7 +50,7 @@ struct JanelaPrincipal: View {
 }
 
 struct Player: NSViewRepresentable {
-    let player: AVPlayer
+    let player: AVPlayer?
     func makeNSView(context: Context) -> AVPlayerView {
         let v = AVPlayerView()
         v.player = player
@@ -59,7 +60,7 @@ struct Player: NSViewRepresentable {
         Telas.preparar(v)
         return v
     }
-    func updateNSView(_ v: AVPlayerView, context: Context) {}
+    func updateNSView(_ v: AVPlayerView, context: Context) { if v.player !== player { v.player = player } }
 }
 
 /// Tempo como m:ss.qq (qq = quadro dentro do segundo).
@@ -89,6 +90,7 @@ struct Transporte: View {
             Button { e.novaNarracao() } label: { Label("Narração", systemImage: "text.bubble") }.help("Escrever um texto para ser falado: na imagem selecionada ou a partir do cursor")
             Button { e.abrirRoteiro() } label: { Label("Roteiro", systemImage: "list.bullet.rectangle") }.help("Todos os slides e imagens lado a lado com a narração (⌘R)")
             Button { e.desfazerUltima() } label: { Image(systemName: "arrow.uturn.backward") }.help("Desfazer (⌘Z)").disabled(!e.podeDesfazer)
+            Button { e.alternarTelaCheia() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("Assistir em tela cheia (F)").disabled(e.projeto.duracao == 0)
             Button { e.zoom = max(e.zoom / 1.5, 1) } label: { Image(systemName: "minus.magnifyingglass") }.help("Afastar (−)")
             Button { e.zoom = min(e.zoom * 1.5, 400) } label: { Image(systemName: "plus.magnifyingglass") }.help("Aproximar (+)")
         }

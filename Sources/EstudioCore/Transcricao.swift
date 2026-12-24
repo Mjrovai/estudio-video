@@ -35,6 +35,12 @@ public enum Transcricao {
     /// `nomes`: palavras que o Whisper deve conhecer, como "MJRoBot, Saturno V".
     public static func legendas(_ p: Projeto, pasta: URL, trilhas ids: Set<String>, lingua: String, nomes: String = "",
                                 progresso: (@Sendable (Double) -> Void)? = nil) async throws -> [Legenda] {
+        montar(try await ouvir(p, pasta: pasta, trilhas: ids, lingua: lingua, nomes: nomes, progresso: progresso))
+    }
+
+    /// As palavras ditas nas trilhas, nos tempos da linha do tempo.
+    public static func ouvir(_ p: Projeto, pasta: URL, trilhas ids: Set<String>, lingua: String, nomes: String = "",
+                             progresso: (@Sendable (Double) -> Void)? = nil) async throws -> [Palavra] {
         guard let prog = programa() else { throw ErroTranscricao.semPrograma }
         guard temModelo() else { throw ErroTranscricao.semModelo }
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent("estudio-fala-" + UUID().uuidString)
@@ -46,7 +52,7 @@ public enum Transcricao {
         progresso?(0.03)
         try await rodar(prog, wav: wav, saida: temp, lingua: lingua, nomes: nomes) { f in progresso?(0.03 + 0.97 * f) }
         let dados = try Data(contentsOf: temp.appendingPathComponent("fala.json"))
-        return montar(acertarNomes(conferirComSom(try palavras(dados, duracao: dur), nivel: try nivel(wav)), nomes))
+        return acertarNomes(conferirComSom(try palavras(dados, duracao: dur), nivel: try nivel(wav)), nomes)
     }
 
     /// Som das trilhas escolhidas num WAV mono de 16 kHz. Devolve a duração.

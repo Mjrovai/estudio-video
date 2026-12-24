@@ -1,9 +1,10 @@
 #!/bin/bash
-# Faz build/pacote/Estudio.zip: o app para outro Mac, com o instalador das partes que faltam (Ajuda → Preparar este Mac…).
+# Faz build/pacote/<data>/Video-Editor-Studio.zip: uma pasta com o manual em PDF e o app para outro Mac, com o instalador das partes que faltam (Ajuda → Preparar este Mac…).
 set -euo pipefail
 cd "$(dirname "$0")"
 UV=$(readlink -f "$(command -v uv)")
-SAI="build/pacote/$(date +%Y%m%d-%H%M%S)"; mkdir -p "$SAI"
-APP="$SAI/Estudio.app" UV="$UV" ./empacotar.sh
-ditto -c -k --keepParent "$SAI/Estudio.app" "$SAI/Estudio.zip"
-echo "pacote: $SAI/Estudio.zip ($(du -h "$SAI/Estudio.zip" | cut -f1 | tr -d ' '))"
+SAI="build/pacote/$(date +%Y%m%d-%H%M%S)"; P="$SAI/Video Editor Studio"; mkdir -p "$P"
+APP="$P/Video Editor Studio.app" UV="$UV" ./empacotar.sh
+cp "manual/Manual do Video Editor Studio.pdf" "$P/"
+ditto -c -k --keepParent "$P" "$SAI/Video-Editor-Studio.zip"
+echo "pacote: $SAI/Video-Editor-Studio.zip ($(du -h "$SAI/Video-Editor-Studio.zip" | cut -f1 | tr -d ' '))"

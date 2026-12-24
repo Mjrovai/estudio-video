@@ -15,7 +15,7 @@ extension Estado {
         let r = Set(projeto.narracoes.filter { $0.rascunho == true && $0.traduzido != true }.compactMap(\.clipe))
         return imagensDoRoteiro.filter { tipoMidia($0.arquivo) == .imagem && r.contains($0.id) }
     }
-    var linguaDoRascunho: String { projeto.narracoes.last { $0.clipe != nil }?.lingua ?? projeto.lingua ?? "pt" }
+    var linguaDoRascunho: String { projeto.narracoes.last { $0.noRoteiro }?.lingua ?? projeto.lingua ?? "pt" }
 
     /// Escreve o rascunho das imagens dadas. Só preenche as vazias; `outra` pede uma versão diferente da que está lá; `refazer` escreve do zero, por cima do que houver.
     func rascunhar(_ clipes: [String], outra: Bool = false, refazer deNovo: Bool = false, com escolhido: Assistente? = nil) {
@@ -76,7 +76,7 @@ extension Estado {
     func narrarEm(_ l: String) {
         mudar { p in
             p.lingua = l
-            for k in p.narracoes.indices where p.narracoes[k].clipe != nil {
+            for k in p.narracoes.indices where p.narracoes[k].noRoteiro {
                 p.narracoes[k].lingua = l
                 if !(Voz.com(p.narracoes[k].voz)?.idiomas.contains(l) ?? false), let v = Voz.todas.first(where: { $0.idiomas.contains(l) }) { p.narracoes[k].voz = v.id }
             }
@@ -84,7 +84,7 @@ extension Estado {
     }
     /// Textos das imagens que estão noutra língua que não a da narração.
     var textosNoutraLingua: [Narracao] {
-        projeto.narracoes.filter { n in n.clipe != nil && !n.vazia && Rascunho.lingua(de: n.texto).map { $0 != n.lingua } ?? false }
+        projeto.narracoes.filter { n in n.noRoteiro && !n.vazia && Rascunho.lingua(de: n.texto).map { $0 != n.lingua } ?? false }
     }
     func traduzirTextos() {
         guard tarefaNarracao == nil else { return }

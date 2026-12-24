@@ -20,11 +20,11 @@ final class Delegado: NSObject, NSApplicationDelegate {
         if let z = amb["ESTUDIO_ZOOM"].flatMap(Double.init) { estado.zoom = z }
         if let c = amb["ESTUDIO_CURSOR"].flatMap(Double.init) { estado.irPara(c) }
         if let s = amb["ESTUDIO_SELECIONA"].flatMap(Int.init), estado.projeto.trilhas.indices.contains(0) {
-            let todos = estado.projeto.trilhas.flatMap(\.clipes); if todos.indices.contains(s) { estado.selecao = todos[s].id }
+            let todos = estado.projeto.trilhas.flatMap(\.clipes); if todos.indices.contains(s) { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { estado.selecao = todos[s].id } }
         }
         if let k = amb["ESTUDIO_LEGENDA"].flatMap(Int.init), let ls = estado.legendasVistas, ls.itens.indices.contains(k) { estado.legendaSel = ls.itens[k].id }
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1500, height: 900), styleMask: [.titled, .resizable], backing: .buffered, defer: false)
-        w.contentView = NSHostingView(rootView: JanelaPrincipal().environmentObject(estado))
+        let w = JanelaDeTeste(contentRect: NSRect(x: 0, y: 0, width: 1500, height: 900), styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        w.contentView = VistaDeTeste(rootView: JanelaPrincipal().environmentObject(estado))
         w.makeKeyAndOrderFront(nil); janelaTeste = w
         let espera = amb["ESTUDIO_ESPERA"].flatMap(Double.init) ?? 5
         // ESTUDIO_FALA=arquivo.png: grava a janela "Gerar legendas da fala" e gera com as trilhas sugeridas
@@ -39,6 +39,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
                 estado.gerarLegendas(trilhas: estado.trilhasDeFala, lingua: "pt", nomes: "MJRoBot, Saturno V, Eagle, Columbia")
             }
         }
+        if let d = amb["ESTUDIO_MINIATURA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarMiniatura(estado, d) } }
+        if amb["ESTUDIO_INSERE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarInserir(estado) } }
         if amb["ESTUDIO_DIGITA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarDigitacao(estado, w) } }
         // ESTUDIO_INICIO=arquivo.png: grava a tela de início
         if let d = amb["ESTUDIO_INICIO"] {
@@ -68,6 +70,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
         if let r = amb["ESTUDIO_ROTEIRO"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { let cs = estado.projeto.trilhas.filter { $0.tipo == .video }.flatMap(\.clipes); if let i = Int(r), i > 1, i <= cs.count { estado.selecao = cs[i - 1].id }; estado.abrirRoteiro() } }
         if let f = amb["ESTUDIO_SLIDES"] { Task { try? await Task.sleep(for: .seconds(2)); await testarSlides(estado, URL(fileURLWithPath: f)) } }
         if amb["ESTUDIO_NARRA"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarNarracao(estado, w) } }
+        if let v = amb["ESTUDIO_TROCA"] { Task { try? await Task.sleep(for: .seconds(2)); await testarTroca(estado, v, destino) } }
+        if amb["ESTUDIO_VOZES"] != nil { Task { try? await Task.sleep(for: .seconds(2)); testarVozes(estado) } }
         // ESTUDIO_PIP=1: vídeo pequeno num canto
         if amb["ESTUDIO_PIP"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarPip(estado, w) } }
         // ESTUDIO_MOVE=1: movimento das fotos, com o projeto de três imagens
@@ -116,6 +120,8 @@ final class Delegado: NSObject, NSApplicationDelegate {
         if let v = amb["ESTUDIO_TELAS"] { Task { try? await Task.sleep(for: .seconds(2)); await Telas.tirar(estado, w, v, amb["ESTUDIO_FASE"] ?? "") } }
         if let v = amb["ESTUDIO_OUTROMAC"] { Task { try? await Task.sleep(for: .seconds(2)); await testarOutroMac(estado, v) } }
         if let v = amb["ESTUDIO_PRODUZ"] { Task { try? await Task.sleep(for: .seconds(2)); await produzir(estado, v) } }
+        if amb["ESTUDIO_CHEIA"] != nil { Task { try? await Task.sleep(for: .seconds(3)); await testarTelaCheia(estado, w, destino) } }
+        if amb["ESTUDIO_DURAR"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarDurar(estado, w) } }
         if amb["ESTUDIO_TESTE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await testarEdicao(estado, w) } }
         // ESTUDIO_EXPORTA=saida.mp4,en: escolhe a legenda no menu da janela de exportar e exporta em 720p
         if let x = amb["ESTUDIO_EXPORTA"]?.split(separator: ",").map(String.init), x.count == 2 {
@@ -204,7 +210,7 @@ struct EstudioApp: App {
     @StateObject private var estado = Estado()
 
     var body: some Scene {
-        WindowGroup("Estúdio") {
+        WindowGroup("Video Editor Studio") {
             JanelaPrincipal()
                 .environmentObject(estado)
                 .frame(minWidth: 1000, minHeight: 640)
@@ -248,8 +254,12 @@ struct EstudioApp: App {
                 Button("Criar versão em outra língua…") { estado.folhaVersao = true }.disabled(estado.projeto.duracao == 0 || estado.narrando != nil)
                 Divider()
                 ForEach(Predefinicao.todas, id: \.nome) { pre in
-                    Button("Exportar \(pre.nome)\(pre.nome.contains("Aula") ? " (YouTube)" : "")…") { estado.exportar(pre) }.disabled(estado.exportando != nil)
+                    Button("Exportar \(pre.nome)\(pre.nome.contains("Aula") ? " (YouTube, tela e slides)" : pre.nome.contains("Original") ? " (YouTube, filmes)" : "")…") { estado.exportar(pre) }.disabled(estado.exportando != nil)
                 }
+                Divider()
+                Button("Usar o quadro do cursor como miniatura") { estado.escolherMiniatura(estado.cabeca) }.disabled(estado.projeto.duracao == 0)
+                Button("Miniatura automática") { estado.escolherMiniatura(nil) }.disabled(estado.projeto.miniatura == nil)
+                Button("Salvar o quadro do cursor como imagem…") { estado.salvarQuadro() }.disabled(estado.projeto.duracao == 0)
             }
             CommandGroup(replacing: .undoRedo) {
                 Button("Desfazer") { estado.desfazerUltima() }.keyboardShortcut("z").disabled(!estado.podeDesfazer)
@@ -257,6 +267,7 @@ struct EstudioApp: App {
             }
             CommandMenu("Linha do tempo") {
                 Button(estado.tocando ? "Pausar  (espaço)" : "Tocar  (espaço)") { estado.tocarPausar() }
+                Button("Assistir em tela cheia  (F)") { estado.alternarTelaCheia() }.disabled(estado.projeto.duracao == 0)
                 Button("Voltar ao início  (Home)") { estado.irPara(0) }
                 Button("Ir para o fim  (End)") { estado.irPara(estado.projeto.duracao) }
                 Button("Recuar 1 quadro  (←, com ⇧ 1 s)") { estado.irPara(estado.cabeca - 1.0 / Double(estado.projeto.formato.fps)) }
@@ -282,6 +293,7 @@ struct EstudioApp: App {
                 MenuMovimento(e: estado)
                 Button("Pequeno num canto (PIP)") { estado.porPip(true) }
                 Divider()
+                Button("Trocar a voz do vídeo…") { estado.folhaTrocarVoz = true }.disabled(estado.trilhasGravadas.isEmpty || estado.transcrevendo != nil || estado.narrando != nil)
                 Button("Limpar gravação…") { estado.abrirLimpeza() }.disabled(estado.gravaveis.isEmpty)
                 Button("Abertura e fechamento…") { estado.folhaCartoes = true }.disabled(estado.projeto.trilhas.allSatisfy { $0.clipes.isEmpty })
                 Button("Gerar legendas da fala…") { estado.folhaFala = true }.disabled(estado.transcrevendo != nil)
@@ -297,7 +309,8 @@ struct EstudioApp: App {
                 Button("Afastar") { estado.zoom = max(estado.zoom / 1.5, 1) }.keyboardShortcut("-")
             }
             CommandGroup(replacing: .help) {
-                Button("Manual do Estúdio") { if let u = Ajuda.manual { NSWorkspace.shared.open(u) } }.disabled(Ajuda.manual == nil)
+                Button("Manual do Video Editor Studio") { if let u = Ajuda.manual { NSWorkspace.shared.open(u) } }.disabled(Ajuda.manual == nil)
+                Button("Manual em PDF") { if let u = Ajuda.pdf { NSWorkspace.shared.open(u) } }.disabled(Ajuda.pdf == nil)
                 Button("Vídeo de apresentação") { if let u = Ajuda.video { NSWorkspace.shared.open(u) } }.disabled(Ajuda.video == nil)
                 Divider()
                 Button("Preparar este Mac…") { estado.folhaPreparar = true }
@@ -310,8 +323,9 @@ struct EstudioApp: App {
 /// O manual vai dentro do app. O vídeo fica no projeto que o montou; o pacote para outro Mac leva uma cópia pequena.
 enum Ajuda {
     static var manual: URL? { Bundle.main.url(forResource: "Manual", withExtension: "html") }
+    static var pdf: URL? { Bundle.main.url(forResource: "Manual do Video Editor Studio", withExtension: "pdf") }
     static var video: URL? {
-        let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("video/projetos/Manual do Estúdio/videos/Manual do Estúdio.mp4")
+        let u = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("video/projetos/Manual do Video Editor Studio/videos/Manual do Video Editor Studio.mp4")
         return FileManager.default.fileExists(atPath: u.path) ? u : Bundle.main.url(forResource: "Apresentacao", withExtension: "mp4")
     }
 }

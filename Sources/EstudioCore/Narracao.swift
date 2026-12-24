@@ -29,6 +29,12 @@ public struct Narracao: Codable, Equatable, Identifiable, Sendable {
     public var nota: String?
     /// A imagem do slide foi trocada e ninguém conferiu o texto ainda.
     public var slideMudou: Bool?
+    /// Trecho escrito a partir da fala gravada de um vídeo, para ser dito por outra voz no mesmo lugar.
+    public var trecho: Bool?
+    /// Trilhas com a fala gravada que este trecho substitui.
+    public var calar: [String]?
+    /// Aparece no Roteiro: acompanha uma imagem ou é um trecho.
+    public var noRoteiro: Bool { clipe != nil || trecho == true }
     /// Lugares da última vez, para o som e as legendas acompanharem a imagem.
     /// Quanto a foto já foi alongada por causa da fala.
     var esticado: Double?
@@ -41,6 +47,8 @@ public struct Narracao: Codable, Equatable, Identifiable, Sendable {
     public var vazia: Bool { !falado.contains { $0.isLetter || $0.isNumber } }
     /// Tem texto e ainda não há voz, ou o texto mudou depois.
     public var falta: Bool { !vazia && (som == nil || gerado != assinatura) }
+    /// Troca quem fala; se a voz não fala a língua do texto, passa para a primeira que ela fala.
+    public mutating func trocarVoz(_ v: String) { voz = v; if let i = Voz.com(v)?.idiomas, !i.contains(lingua) { lingua = i.first ?? "pt" } }
     /// Duração aproximada da fala (cerca de 15 letras por segundo).
     public var estimativa: Double { Double(falado.trimmingCharacters(in: .whitespacesAndNewlines).count) / 15 + Expressao.segundos(texto) }
 }
@@ -155,7 +163,7 @@ public enum ErroNarracao: LocalizedError {
     }
 }
 
-public struct FalaPronta: Sendable { public var id: String, arquivo: URL, duracao: Double, palavras: [Palavra], duvida: String? }
+public struct FalaPronta: Sendable { public var id: String, arquivo: URL, duracao: Double, palavras: [Palavra], duvida: String?, ritmo: Double = 1 }
 
 /// Conversa com Recursos/narrador/narrador.py. O programa fica aberto uns dois minutos depois do último pedido,
 /// para a próxima fala não esperar o modelo carregar, e sai sozinho.
@@ -167,7 +175,7 @@ public actor Narrador {
 
     static func script() -> URL? {
         let b = Bundle.main.bundleURL
-        return [Bundle.main.resourceURL?.appendingPathComponent("narrador"), b.appendingPathComponent("Estudio.app/Contents/Resources/narrador"), URL(fileURLWithPath: "/Applications/Estudio.app/Contents/Resources/narrador")]
+        return [Bundle.main.resourceURL?.appendingPathComponent("narrador"), b.appendingPathComponent("Video Editor Studio.app/Contents/Resources/narrador"), URL(fileURLWithPath: "/Applications/Video Editor Studio.app/Contents/Resources/narrador")]
             .compactMap { $0?.appendingPathComponent("narrador.py") }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
@@ -199,12 +207,12 @@ public actor Narrador {
     }
 
     /// Gera um arquivo por fala na pasta dada. Todas as falas de um pedido são da mesma voz e língua.
-    public func gerar(_ ns: [Narracao], pasta: URL, tomadas: Int = 3, trocas: [String: String], semente: Int = 0,
+    public func gerar(_ ns: [Narracao], pasta: URL, tomadas: Int = 3, trocas: [String: String], semente: Int = 0, cabe: Double? = nil,
                       progresso: @escaping @Sendable (Double, String) -> Void) async throws -> [FalaPronta] {
         guard let n0 = ns.first, let v = Voz.com(n0.voz), let l = v.linguas[n0.lingua] else { throw ErroNarracao.semVoz }
         try abrir()
         let p = processo!
-        let pedido: [String: Any] = ["saida": pasta.path, "lingua": n0.lingua, "tomadas": tomadas, "trocas": trocas, "semente": semente,
+        let pedido: [String: Any] = ["cabe": cabe ?? 0, "saida": pasta.path, "lingua": n0.lingua, "tomadas": tomadas, "trocas": trocas, "semente": semente,
                                      "voz": ["ref": l.ref, "instruct": l.instruct, "passos": l.passos, "perfil": v.perfil] as [String: Any],
                                      "itens": ns.map { ["id": "narracao-" + UUID().uuidString.prefix(8).lowercased(), "texto": $0.texto] }]
         do { try entrada?.write(contentsOf: try JSONSerialization.data(withJSONObject: pedido) + Data([10])) }
@@ -224,7 +232,7 @@ public actor Narrador {
                         }
                         let d = (x["duvidas"] as? [[String: String]] ?? []).map { "“\($0["texto"] ?? "")” soou como “\($0["ouvi"] ?? "")”" }
                         return FalaPronta(id: n.id, arquivo: URL(fileURLWithPath: x["arquivo"] as? String ?? ""), duracao: x["duracao"] as? Double ?? 0,
-                                          palavras: ps, duvida: d.isEmpty ? nil : d.joined(separator: "\n"))
+                                          palavras: ps, duvida: d.isEmpty ? nil : d.joined(separator: "\n"), ritmo: x["ritmo"] as? Double ?? 1)
                     }
                 }
             }
@@ -257,6 +265,16 @@ extension Projeto {
         return n.inicio
     }
 
+    /// Quanto tempo um trecho tem até o próximo (ou até o fim do vídeo).
+    public func cabe(_ n: Narracao) -> Double? {
+        guard n.trecho == true else { return nil }
+        let t = comeco(n), fim = trilhas.filter { $0.tipo == .video }.flatMap(\.clipes).map(\.fim).max() ?? .infinity
+        let prox = narracoes.filter { $0.trecho == true && $0.id != n.id }.map { comeco($0) }.filter { $0 > t + 0.01 }.min().map { $0 - 0.08 } ?? fim
+        return prox > t + 0.2 && prox.isFinite ? prox - t : nil
+    }
+    /// Segundos que a voz pronta passa do trecho.
+    public func passa(_ n: Narracao) -> Double { guard let c = cabe(n), let s = clipe(n.som) else { return 0 }; return max(0, s.duracao - c - 0.05) }
+
     /// Põe a fala pronta na trilha de narração, com as legendas nos tempos das palavras. Uma foto curta
     /// demais fica mais longa, e o que vem depois dela anda junto. Devolve avisos para a pessoa.
     public mutating func por(_ f: FalaPronta, assinatura: String, arquivo: String) -> [String] {
@@ -276,12 +294,14 @@ extension Projeto {
                 if falta > Projeto.folgaDepois + 0.05 { avisos.append("A fala passa \(String(format: "%.1f", falta - Projeto.folgaDepois).replacingOccurrences(of: ".", with: ",")) s do fim da imagem.") }
             }
         }
+        if let c = cabe(n), f.duracao > c + 0.05 { avisos.append("Há fala que não coube no trecho: encurte os textos marcados no Roteiro.") }
         var i = t0 ?? trilhas.firstIndex { $0.tipo == .audio && $0.nome.lowercased().folding(options: .diacriticInsensitive, locale: nil).contains("narra") }
         if i == nil { trilhas.append(Trilha(nome: "Narração", tipo: .audio)); i = trilhas.count - 1 }
         var s = Clipe(arquivo: arquivo, inicio: t, duracao: f.duracao, volumeDB: velho?.volumeDB ?? 0, nome: String(n.falado.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40)))
         if let v = velho { s.id = v.id }
         if trilhas[i!].clipes.contains(where: { $0.inicio < s.fim - 0.02 && $0.fim > s.inicio + 0.02 }) { avisos.append("A fala ficou por cima de outra na trilha \(trilhas[i!].nome).") }
         if trilhas[i!].muda { avisos.append("A trilha \(trilhas[i!].nome) está muda.") }
+        if n.trecho == true { calarOriginal(n, ate: s.fim) }
         trilhas[i!].clipes.append(s)
         n.som = s.id; n.gerado = assinatura; n.duvida = f.duvida; n.inicio = t; n.tempos = Projeto.alinhar(Projeto.palavras(n.texto), f.palavras)
         if n.comLegenda {
@@ -367,6 +387,6 @@ extension Projeto {
             if let s = clipe(n.som)?.inicio { narracoes[k].inicio = s }
             guardarLugares(k)
         }
-        narracoes.removeAll { $0.vazia && $0.som == nil && $0.clipe == nil }
+        narracoes.removeAll { $0.vazia && $0.som == nil && !$0.noRoteiro }
     }
 }

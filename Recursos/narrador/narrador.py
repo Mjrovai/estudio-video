@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Transforma texto em voz para o Estúdio, com o OmniVoice deste Mac. Nada sai para a internet.
+"""Transforma texto em voz para o Video Editor Studio, com o OmniVoice deste Mac. Nada sai para a internet.
 
 Fica aberto lendo pedidos (um JSON por linha na entrada) para carregar o modelo uma vez só; sai sozinho
 quando a entrada fecha ou depois de um tempo parado. Respostas: linhas que começam com "@@".
 
 Pedido: {"saida": pasta, "lingua": "pt", "voz": {"ref": caminho sem extensão, "instruct": "", "passos": 32, "perfil": "narracao"},
-         "tomadas": 3, "trocas": {"IA": "iá"}, "itens": [{"id": "x", "texto": "..."}]}
+         "tomadas": 3, "trocas": {"IA": "iá"}, "cabe": segundos (0 = livre), "itens": [{"id": "x", "texto": "..."}]}
+"cabe": se a fala ficar mais longa, é acelerada um pouco (até RAPIDO), sem mudar o tom.
 Cada item vira <saida>/<id>.wav (48 kHz) e a lista de palavras do texto com os tempos.
 """
 import difflib, json, os, re, select, subprocess as sp, sys, tempfile, unicodedata
@@ -19,6 +20,7 @@ from comum import piso
 from numeros import numeros
 
 SR = 24000
+RAPIDO = 1.22         # acima disso a fala soa apressada
 PARADO = 120          # segundos sem pedido até sair e liberar a memória
 PY_OUVIR = Path.home() / "miniconda3/bin/python"
 if "ESTUDIO_PROGRAMAS" in os.environ or not PY_OUVIR.exists() or "/Estudio/programas/" in sys.executable:
@@ -242,6 +244,16 @@ class Motor:
                         *[str(tmp / "cru" / f"{it['id']}.wav") for it in ped["itens"]]], capture_output=True, text=True)
             if t.returncode:
                 raise RuntimeError("tratamento do som: " + (t.stderr.strip().splitlines() or ["?"])[-1])
+            for r in res:
+                k = min(RAPIDO, r["duracao"] / ped["cabe"]) if ped.get("cabe") else 1
+                if k > 1.005:
+                    f = Path(r["arquivo"]); y = f.with_suffix(".rapido.wav")
+                    c = sp.run(["ffmpeg", "-v", "error", "-y", "-i", str(f), "-af", f"atempo={k:.4f}", "-c:a", "pcm_s16le", str(y)], capture_output=True, text=True)
+                    if c.returncode:
+                        raise RuntimeError("ritmo da fala: " + (c.stderr.strip().splitlines() or ["?"])[-1])
+                    y.replace(f)
+                    r["duracao"] = sf.info(str(f)).duration; r["ritmo"] = k
+                    r["palavras"] = [[p, a / k, b / k] for p, a, b in r["palavras"]]
         return res
 
 

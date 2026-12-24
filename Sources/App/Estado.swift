@@ -30,6 +30,7 @@ final class Estado: ObservableObject {
     @Published var folhaCartoes = false        // janela "Abertura e fechamento" aberta
     @Published var folhaPreparar = false       // Ajuda → Preparar este Mac…
     @Published var folhaVozes = false          // Ajuda → Vozes…
+    @Published var folhaTrocarVoz = false      // janela "Trocar a voz do vídeo" aberta
     @Published var folhaVersao = false         // janela "Criar versão em outra língua" aberta
     @Published var folhaTraducao = false       // janela "Traduzir legendas" aberta
     @Published var traduzindo: Double?         // andamento da tradução
@@ -60,6 +61,8 @@ final class Estado: ObservableObject {
     @Published var cabeca: Double = 0          // posição do cursor de reprodução, em segundos
     @Published var zoom: Double = 30           // pixels por segundo
     @Published var tocando = false
+    @Published var telaCheia = false           // assistindo em tela cheia
+    var janelaCheia: NSWindow?, antesDaTelaCheia: NSWindow?
     @Published var exportando: Double?
     @Published var mensagem: String?
     var reforcoPlayer: Double = 0
@@ -103,6 +106,7 @@ final class Estado: ObservableObject {
         guard monitorTeclas == nil else { return }
         monitorTeclas = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] ev in
             guard let self else { return ev }
+            if self.telaCheia, NSApp.keyWindow === self.janelaCheia { return self.teclaNaTelaCheia(ev) ? nil : ev }
             // na revisão da tradução e nas janelas de pergunta, as teclas são delas
             if let k = NSApp.keyWindow, k.identifier?.rawValue.hasPrefix("revisao") == true || k.sheetParent != nil { return ev }
             if let r = NSApp.keyWindow?.firstResponder as? NSTextView, r.isEditable { return ev }
@@ -135,6 +139,7 @@ final class Estado: ObservableObject {
                     switch tecla {
                     case "b": self.cortarNoCursor()
                     case "m": self.marcarNoCursor()
+                    case "f": self.alternarTelaCheia()
                     case "=", "+": self.zoom = min(self.zoom * 1.5, 400)
                     case "-": self.zoom = max(self.zoom / 1.5, 1)
                     default: return ev
@@ -316,7 +321,7 @@ final class Estado: ObservableObject {
         if tituloSel != nil { apagarTitulo(); return }
         let ids = selecoes
         guard !grupo.isEmpty else { mensagem = "Selecione um clipe para apagar."; return }
-        mudar { p in for i in p.trilhas.indices { p.trilhas[i].clipes.removeAll { ids.contains($0.id) } } }
+        mudar { p in p.guardarMidias(); for i in p.trilhas.indices { p.trilhas[i].clipes.removeAll { ids.contains($0.id) } } }
         selecao = nil
     }
 
@@ -494,7 +499,7 @@ final class Estado: ObservableObject {
     }
 
     func apagarTrilha(_ id: String) {
-        mudar { $0.trilhas.removeAll { $0.id == id } }
+        mudar { $0.guardarMidias(); $0.trilhas.removeAll { $0.id == id } }
         if trilhaAtiva == id { trilhaAtiva = projeto.trilhas.first?.id }
     }
 
@@ -583,6 +588,40 @@ final class Estado: ObservableObject {
         selecao = c.id
     }
 
+    /// Insere mídias em t, empurrando tudo o que vem depois em todas as trilhas. Perto de uma emenda, entra na emenda.
+    func inserir(_ arquivos: [String], trilha id: String?, em t: Double, tolerancia: Double = 0.15) async {
+        var novos: [Clipe] = [], imagem = false
+        for a in arquivos {
+            let d = await duracao(a)
+            guard d > 0 else { mensagem = "Não consegui abrir \(URL(fileURLWithPath: a).lastPathComponent)."; return }
+            let tm = tipoMidia(a)
+            if tm != .som && !(tm == .video && temImagemCache[a] == false) { imagem = true }
+            novos.append(Clipe(arquivo: a, inicio: 0, duracao: d))
+        }
+        guard !novos.isEmpty else { return }
+        let precisa: TipoTrilha = imagem ? .video : .audio
+        // a trilha pedida ou, se ela não serve, a principal: a que tem mais conteúdo
+        let certas = projeto.trilhas.filter { $0.tipo == precisa }
+        let destino = certas.first { $0.id == id } ?? (precisa == .video ? certas.max { $0.clipes.reduce(0) { $0 + $1.duracao } < $1.clipes.reduce(0) { $0 + $1.duracao } } : nil)
+        let nova = Trilha(nome: precisa == .video ? "Vídeo \(certas.count + 1)" : "Áudio \(certas.count + 1)", tipo: precisa)
+        var onde = t, cortados: [Clipe] = []
+        mudar { p in
+            for a in arquivos where !p.midias.contains(a) { p.midias.append(a) }
+            if destino == nil { if precisa == .video { p.trilhas.insert(nova, at: 0) } else { p.trilhas.append(nova) } }
+            guard let i = p.trilhas.firstIndex(where: { $0.id == destino?.id ?? nova.id }) else { return }
+            onde = p.emenda(perto: t, trilha: i, tolerancia: tolerancia)
+            cortados = p.inserir(novos, trilha: i, em: onde, pasta: pasta)
+        }
+        trilhaAtiva = destino?.id ?? nova.id
+        selecao = novos[0].id
+        player.pause(); irPara(onde)
+        mensagem = "Inserido em \(relogio(onde, fps: projeto.formato.fps)); o resto foi para a frente em todas as trilhas."
+        if !cortados.isEmpty {
+            let n = cortados.map { $0.nome ?? URL(fileURLWithPath: $0.arquivo).deletingPathExtension().lastPathComponent }
+            mensagem! += " Dividido em dois: " + n.prefix(3).joined(separator: ", ") + (n.count > 3 ? " e mais \(n.count - 3)" : "") + "."
+        }
+    }
+
     /// Tira da biblioteca uma mídia que não está em uso.
     func tirarDaBiblioteca(_ arquivo: String) {
         mudar { $0.midias.removeAll { $0 == arquivo } }
@@ -656,7 +695,7 @@ final class Estado: ObservableObject {
             if a.runModal() == .alertFirstButtonReturn { u = nova }
             } else { esquecer(u); u = nova; trocado = true }
         }
-        guard FileManager.default.fileExists(atPath: u.path) else { mensagem = "\(escolhido.lastPathComponent) não é a pasta de um projeto do Estúdio."; return }
+        guard FileManager.default.fileExists(atPath: u.path) else { mensagem = "\(escolhido.lastPathComponent) não é a pasta de um projeto do Video Editor Studio."; return }
         do {
             projeto = try Projeto.abrir(u)
             url = u; selecao = nil; legendaSel = nil; tituloSel = nil; linguaVista = nil; desfazer = []; refazer = []; modificado = false
@@ -793,6 +832,26 @@ final class Estado: ObservableObject {
         exportar(pre, para: saida, legenda: menu.selectedItem?.representedObject as? String)
     }
 
+    // MARK: miniatura
+
+    /// O quadro do cursor passa a ser a miniatura das próximas exportações (nil: volta a escolha automática).
+    func escolherMiniatura(_ t: Double?) {
+        mudar { $0.miniatura = t }
+        mensagem = t.map { "Miniatura: o quadro de \(relogio($0, fps: projeto.formato.fps)). Sai em JPG com cada exportação." } ?? "Miniatura: o app escolhe um quadro do começo."
+    }
+
+    func salvarQuadro() {
+        let t = min(cabeca, max(0, projeto.duracao - 0.05)), painel = NSSavePanel()
+        painel.nameFieldStringValue = nomeProjeto + "-quadro.png"; painel.allowedContentTypes = [.png, .jpeg]
+        if PastaProjeto.eh(url) { painel.directoryURL = pasta }
+        guard painel.runModal() == .OK, let u = painel.url else { return }
+        let p = projeto, pasta = pasta
+        Task {
+            do { try FotoDoVideo.gravar(try await FotoDoVideo.imagem(p, pasta: pasta, em: t, largura: 1920, altura: 1080), em: u); mensagem = "Imagem salva: \(u.lastPathComponent)"; NSWorkspace.shared.activateFileViewerSelecting([u]) }
+            catch { mensagem = "Não consegui salvar a imagem: \(error.localizedDescription)" }
+        }
+    }
+
     /// Exporta com a legenda escolhida desenhada na imagem (nil: nenhuma).
     func exportar(_ pre: Predefinicao, para saida: URL, legenda: String?, mostrar: Bool = true) {
         if projeto.legendaQueimada != legenda { mudar { $0.legendaQueimada = legenda } }
@@ -809,8 +868,11 @@ final class Estado: ObservableObject {
                 // legendas de todas as línguas ao lado do vídeo: video.pt.srt, video.pt.vtt…
                 let legs = gravarLegendas(base: saida.deletingPathExtension())
                 if !legs.isEmpty { mensagem! += " · \(legs.count / 2) língua(s) em SRT e VTT · " + (legenda.map { "legenda \($0) na imagem" } ?? "sem legenda na imagem") }
-                if let a = r.aviso { mensagem! += " · " + a }
-                if mostrar { NSWorkspace.shared.activateFileViewerSelecting([saida]) }
+                var feitos = [saida]
+                do { feitos.append(try await FotoDoVideo.gravarMiniatura(p, pasta: pasta, video: saida)); mensagem = (mensagem ?? "") + " · miniatura em JPG" }
+                catch { mensagem = (mensagem ?? "") + " · a miniatura falhou: \(error.localizedDescription)" }
+                if let a = r.aviso { mensagem = (mensagem ?? "") + " · " + a }
+                if mostrar { NSWorkspace.shared.activateFileViewerSelecting(feitos) }
             } catch {
                 exportando = nil
                 mensagem = "A exportação falhou: \(error.localizedDescription)"

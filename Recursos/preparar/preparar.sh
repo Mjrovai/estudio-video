@@ -1,5 +1,5 @@
 #!/bin/bash
-# Instala os programas que o Estúdio usa. Quem chama é o app (Ajuda → Preparar este Mac…).
+# Instala os programas que o Video Editor Studio usa. Quem chama é o app (Ajuda → Preparar este Mac…).
 # Uso: preparar.sh voz|slides|ia     Linhas "@@fração|etapa" dizem o andamento.
 # Tudo da voz fica em ~/Library/Application Support/Estudio/programas, sem senha e sem mexer no resto do Mac.
 # Não apaga nada: o que é baixado fica na pasta temporária do macOS, que ele mesmo limpa.

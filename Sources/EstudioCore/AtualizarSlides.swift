@@ -214,6 +214,7 @@ extension Projeto {
             titulos.removeAll { dentro($0.inicio, $0.fim) }
             for i in legendas.indices { legendas[i].itens.removeAll { !presas.contains($0.id) && dentro($0.inicio, $0.fim) } }
             marcadores.removeAll { $0 > 0.001 && $0 >= b.ini && $0 < b.fim }
+            if let m = miniatura, m >= b.ini, m < b.fim { miniatura = nil }
             r.tirados += 1
         }
 
@@ -254,6 +255,7 @@ extension Projeto {
                 legendas[i].ordenar()
             }
             marcadores = marcadores.map { $0 > 0.001 ? $0 + passo($0) : $0 }.sorted()
+            if let m = miniatura { miniatura = max(0, m + passo(m)) }
             for n in narracoes.indices where narracoes[n].clipe == nil && narracoes[n].som == nil { narracoes[n].inicio += passo(narracoes[n].inicio) }
             trilhas[t].clipes += novosClipes.map(\.0)
             trilhas[t].clipes.sort { $0.inicio < $1.inicio }

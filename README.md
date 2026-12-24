@@ -1,4 +1,4 @@
-# Estúdio
+# Video Editor Studio
 
 App para Mac de edição e geração de vídeos, feito para uso pessoal: aulas gravadas, histórias narradas e vídeos para o YouTube. Quase tudo roda no próprio Mac.
 
@@ -13,11 +13,11 @@ App para Mac de edição e geração de vídeos, feito para uso pessoal: aulas g
 
 ## Manual
 
-[manual/MANUAL.md](manual/MANUAL.md). No app, menu Ajuda → Manual do Estúdio. O `empacotar.sh` gera a página a partir desse texto.
+[manual/MANUAL.md](manual/MANUAL.md). No app, menu Ajuda → Manual do Video Editor Studio. O `empacotar.sh` gera a página a partir desse texto.
 
 ## Instalar
 
-Com o Estúdio fechado:
+Com o Video Editor Studio fechado:
 
 ```bash
 ./instalar.sh

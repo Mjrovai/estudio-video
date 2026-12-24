@@ -50,3 +50,17 @@ import EstudioCore
     e.selecao = nil; diz("sem seleção volta ao projeto", e.narracaoSelecionada == nil)
     e.selecao = foto.id; e.irPara(2); await espera(1)
 }
+
+/// ESTUDIO_VOZES=1 (modo de captura): trocar a voz de uma cena não mexe nas outras.
+@MainActor func testarVozes(_ e: Estado) {
+    func diz(_ nome: String, _ ok: Bool, _ extra: String = "") { FileHandle.standardError.write("\(ok ? "ok   " : "FALHA") \(nome) \(extra)\n".data(using: .utf8)!) }
+    let ns = e.projeto.narracoes, antes = e.projeto
+    guard ns.count > 2, let k = ns.indices.first(where: { ns[$0].voz == "rovai" }) else { diz("projeto com narrações", false); return }
+    e.editarNarracao(ns[k].id) { $0.trocarVoz("mjrobot") }; e.terminarArraste()
+    diz("só uma cena muda", e.projeto.narracoes.indices.allSatisfy { e.projeto.narracoes[$0].voz == ($0 == k ? "mjrobot" : ns[$0].voz) })
+    diz("a cena mudada pede outra voz", e.projeto.narracoes[k].falta)
+    e.desfazerUltima(); diz("desfazer", e.projeto == antes)
+    e.editarNarracao(ns[k].id) { $0.lingua = "en"; $0.trocarVoz("mjrobot") }; e.terminarArraste()
+    diz("a língua acompanha a voz", e.projeto.narracoes[k].lingua == "pt")
+    e.desfazerUltima()
+}

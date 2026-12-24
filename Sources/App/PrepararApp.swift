@@ -24,7 +24,7 @@ import SwiftUI
         guard !ocupado, !quais.isEmpty else { return }
         tarefa = Task {
             // o Mac não pode dormir no meio de um download grande
-            let acordado = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Preparar o Estúdio")
+            let acordado = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Preparar o Video Editor Studio")
             for p in quais {
                 if Task.isCancelled { break }
                 partes[p] = .instalando(0, "começando")
@@ -60,10 +60,10 @@ struct FolhaPreparar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Preparar este Mac").font(.title2.bold())
-            Text("O Estúdio já corta, junta, põe títulos e exporta. Para o resto, ele usa programas gratuitos que rodam neste Mac.")
+            Text("O Video Editor Studio já corta, junta, põe títulos e exporta. Para o resto, ele usa programas gratuitos que rodam neste Mac.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(Ferramentas.Parte.allCases, id: \.self) { linha($0) }
-            Text("Demora conforme a internet. Pode fechar esta janela e usar o Estúdio, mas não feche o app. Se parar no meio, clique outra vez: os modelos continuam de onde estavam.")
+            Text("Demora conforme a internet. Pode fechar esta janela e usar o Video Editor Studio, mas não feche o app. Se parar no meio, clique outra vez: os modelos continuam de onde estavam.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 if m.partes[.voz] == .pronta { Button("Vozes…") { e.folhaPreparar = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { e.folhaVozes = true } } }

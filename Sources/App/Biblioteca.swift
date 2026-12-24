@@ -23,7 +23,11 @@ struct Biblioteca: View {
         }
     }
 
+    /// As mídias dos clipes selecionados na linha do tempo.
+    var marcadas: Set<String> { Set(e.grupo.map(\.clipe.arquivo)) }
+
     var body: some View {
+        let marcadas = marcadas
         VStack(spacing: 0) {
             HStack {
                 Text("Mídias").font(.headline)
@@ -51,18 +55,21 @@ struct Biblioteca: View {
                 }
                 .frame(maxWidth: .infinity)
             } else {
-                ScrollView {
+                ScrollViewReader { rolagem in ScrollView {
                     if emLista {
                         LazyVStack(spacing: 2) {
-                            ForEach(itens, id: \.self) { a in ItemMidia(arquivo: a, compacto: true) }
+                            ForEach(itens, id: \.self) { a in ItemMidia(arquivo: a, compacto: true, marcada: marcadas.contains(a)) }
                         }
                         .padding(.horizontal, 6).padding(.vertical, 6)
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 10) {
-                            ForEach(itens, id: \.self) { a in ItemMidia(arquivo: a, compacto: false) }
+                            ForEach(itens, id: \.self) { a in ItemMidia(arquivo: a, compacto: false, marcada: marcadas.contains(a)) }
                         }
                         .padding(8)
                     }
+                }
+                // clicar num clipe mostra a mídia dele, mesmo que esteja fora da vista
+                .onChange(of: e.selecao) { _, _ in if let a = e.grupo.first(where: { $0.clipe.id == e.selecao })?.clipe.arquivo { withAnimation { rolagem.scrollTo(a) } } }
                 }
             }
         }
@@ -78,6 +85,7 @@ struct ItemMidia: View {
     @EnvironmentObject var e: Estado
     let arquivo: String
     let compacto: Bool
+    var marcada = false
     @StateObject private var miniatura = Guarda<NSImage?>(nil)
 
     var url: URL { Projeto.url(arquivo, pasta: e.pasta) }
@@ -139,14 +147,22 @@ struct ItemMidia: View {
 
     var body: some View {
         conteudo
+        .padding(3)
+        .background { if marcada { RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.28)) } }
+        .overlay { if marcada { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2) } }
+        .accessibilityAddTraits(marcada ? .isSelected : [])
         .contentShape(Rectangle())
-        .help("\(url.path)\nArraste para uma trilha, ou clique duas vezes para pôr na trilha ativa, no cursor.")
+        .help("\(url.path)\nArraste para uma trilha, ou clique duas vezes para pôr na trilha ativa, no cursor.\nCom ⌥ apertado, insere: empurra o que vem depois.")
         .draggable(url) {
             HStack { Image(systemName: icone); Text(nome) }.padding(6).background(.regularMaterial)
         }
-        .onTapGesture(count: 2) { Task { await e.colocar(arquivo, trilha: e.trilhaAtiva, em: e.cabeca) } }
+        .onTapGesture(count: 2) {
+            let insere = NSEvent.modifierFlags.contains(.option)
+            Task { if insere { await e.inserir([arquivo], trilha: e.trilhaAtiva, em: e.cabeca) } else { await e.colocar(arquivo, trilha: e.trilhaAtiva, em: e.cabeca) } }
+        }
         .contextMenu {
-            Button("Pôr na trilha ativa, no cursor") { Task { await e.colocar(arquivo, trilha: e.trilhaAtiva, em: e.cabeca) } }
+            Button("Inserir no cursor, empurrando o resto") { Task { await e.inserir([arquivo], trilha: e.trilhaAtiva, em: e.cabeca) } }
+            Button("Pôr por cima, na trilha ativa, no cursor") { Task { await e.colocar(arquivo, trilha: e.trilhaAtiva, em: e.cabeca) } }
             Button("Pôr numa trilha nova, no cursor") { Task { await e.colocar(arquivo, trilha: nil, em: e.cabeca) } }
             Divider()
             Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }

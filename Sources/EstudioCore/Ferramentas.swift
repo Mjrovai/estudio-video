@@ -31,7 +31,7 @@ public enum Ferramentas {
     public static func temIA() async -> Bool { await !Assistente.disponiveis().isEmpty }
 
     static func recurso(_ r: String) -> URL? {
-        [Bundle.main.resourceURL, Bundle.main.bundleURL.appendingPathComponent("Estudio.app/Contents/Resources"), URL(fileURLWithPath: "/Applications/Estudio.app/Contents/Resources")]
+        [Bundle.main.resourceURL, Bundle.main.bundleURL.appendingPathComponent("Video Editor Studio.app/Contents/Resources"), URL(fileURLWithPath: "/Applications/Video Editor Studio.app/Contents/Resources")]
             .compactMap { $0?.appendingPathComponent(r) }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 

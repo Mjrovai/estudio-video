@@ -10,16 +10,17 @@ extension Estado {
     }
 }
 
-/// O que aparece ao abrir o Estúdio sem um projeto.
+/// O que aparece ao abrir o Video Editor Studio sem um projeto.
 struct TelaInicio: View {
     @EnvironmentObject var e: Estado
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Estúdio").font(.title.bold())
+            Text("Video Editor Studio").font(.title.bold())
             HStack(spacing: 12) {
                 cartao("Projeto novo", "plus.rectangle", "Vazio, com nome e pasta própria") { e.novoComPasta() }
                 cartao("De um PowerPoint", "rectangle.on.rectangle.angled", "Slides e notas viram um vídeo narrado") { e.importarApresentacao() }
                 cartao("De uma gravação", "scissors", "Aula ou reunião: sugere o que cortar") { e.deGravacao() }
+                cartao("Trocar a voz", "person.wave.2", "Vídeo pronto: outra voz diz o texto, que você pode mudar") { e.deVideoPronto() }
                 cartao("Abrir projeto…", "folder", "Escolher a pasta de um projeto") { e.abrir() }
             }
             AvisoPreparar { fechar { e.folhaPreparar = true } }
@@ -40,9 +41,9 @@ struct TelaInicio: View {
                     }
                 }
             }
-            HStack { Spacer(); Button("Fechar") { e.telaInicio = false }.keyboardShortcut(.cancelAction).help("Ir para o Estúdio com um projeto vazio, ainda sem salvar") }
+            HStack { Spacer(); Button("Fechar") { e.telaInicio = false }.keyboardShortcut(.cancelAction).help("Ir para o Video Editor Studio com um projeto vazio, ainda sem salvar") }
         }
-        .padding(24).frame(width: 780)
+        .padding(24).frame(width: 940)
         .task { await Preparo.unico.ver() }   // aqui, e não na faixa: vazia, ela nem chega a aparecer
     }
 

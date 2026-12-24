@@ -1,20 +1,21 @@
-# Manual do Estúdio
+# Manual do Video Editor Studio
 
-O Estúdio edita aulas gravadas e cria vídeos narrados. Quase tudo roda no próprio Mac: a transcrição, a voz, a tradução e as sugestões da IA. Ele não usa serviços pagos.
+O Video Editor Studio edita aulas gravadas e cria vídeos narrados. Quase tudo roda no próprio Mac: a transcrição, a voz, a tradução e as sugestões da IA. Ele não usa serviços pagos.
 
-Este manual vale para a versão 1.0. Há também um vídeo de 4 minutos que mostra os mesmos passos: menu **Ajuda → Vídeo de apresentação**.
+Este manual vale para a versão 1.0. Há também um vídeo de 5 minutos e meio que mostra os mesmos passos: menu **Ajuda → Vídeo de apresentação**. O manual está no mesmo menu, como página e em **PDF**.
 
 > Na dúvida sobre um botão, pare o mouse em cima dele: aparece uma explicação curta.
 
 ## Por onde começar
 
-![Tela de início do Estúdio, com quatro opções e a lista de projetos recentes](telas/inicio.jpg)
+![Tela de início do Video Editor Studio, com cinco opções](telas/inicio.jpg)
 
 | Você tem | Escolha | Veja |
 |---|---|---|
 | Fotos, vídeos e sons soltos | **Projeto novo** | [Editar na linha do tempo](#editar-na-linha-do-tempo) |
 | Uma apresentação de PowerPoint | **De um PowerPoint** | [Vídeo narrado a partir de slides](#vídeo-narrado-a-partir-de-slides) |
 | Uma aula ou reunião gravada | **De uma gravação** | [Aula gravada, do começo ao fim](#aula-gravada-do-começo-ao-fim) |
+| Um vídeo pronto, para outra voz narrar | **Trocar a voz** | [Trocar a voz de um vídeo pronto](#trocar-a-voz-de-um-vídeo-pronto) |
 | Um projeto já começado | **Abrir projeto…** ou a lista de recentes | |
 
 Cada projeto é uma pasta com tudo dentro:
@@ -31,7 +32,7 @@ A pasta pode mudar de lugar ou de computador. Para vê-la no Finder, use **Arqui
 ![Janela principal: mídias à esquerda, vídeo no centro, ajustes à direita e linha do tempo embaixo](telas/geral.jpg)
 
 - **Esquerda, Mídias:** os arquivos do projeto. O sinal verde indica que a mídia está em uso.
-- **Centro:** o vídeo e os botões mais usados.
+- **Centro:** o vídeo e os botões mais usados. Para assistir em **tela cheia**, clique nas duas setas ou aperte **F**. Na tela cheia, mexa o mouse para ver os controles; **F** ou **Esc** volta à edição.
 - **Direita:** os ajustes do que estiver selecionado. Sem nada selecionado, mostra o projeto e o volume de cada trilha.
 - **Embaixo, linha do tempo:** uma trilha para cada coisa. A linha vermelha é o cursor.
 
@@ -42,7 +43,7 @@ A pasta pode mudar de lugar ou de computador. Para vê-la no Finder, use **Arqui
 1. Traga os arquivos com **⌘I**, ou arraste-os do Finder para **Mídias**.
 2. Arraste cada mídia para uma trilha. Para criar uma trilha nova, solte abaixo da última.
 3. Toque e pause com a **barra de espaço**.
-4. Arraste um clipe para mudá-lo de lugar ou de trilha. Arraste a ponta para encurtar ou alongar.
+4. Com a **mãozinha**, no meio do clipe, arraste para mudá-lo de lugar ou de trilha. Na ponta, o cursor vira uma **seta dupla**: ali você encurta ou alonga. Num clipe muito estreito, aproxime com **⌘+** para alcançar a ponta.
 
 ### Cortar um pedaço
 
@@ -51,7 +52,22 @@ A pasta pode mudar de lugar ou de computador. Para vê-la no Finder, use **Arqui
 3. Clique no pedaço do meio e aperte **Delete**.
 4. Arraste o clipe seguinte para fechar o espaço.
 
+Apagar um clipe não apaga a mídia: ela continua em **Mídias**, sem o sinal verde de uso. Para tirá-la de lá, use o botão direito → **Tirar da biblioteca**.
+
+Clicar num clipe da linha do tempo destaca a mídia dele em **Mídias**.
+
 Errou? **⌘Z** desfaz e **⇧⌘Z** refaz.
+
+### Inserir uma imagem ou um vídeo
+
+Arrastar uma mídia para a trilha põe a mídia **por cima** do que já está lá. Para **inserir**, empurrando o que vem depois, há dois jeitos:
+
+- Leve o cursor até o ponto, clique na mídia da biblioteca com o **botão direito** e escolha **Inserir no cursor, empurrando o resto**.
+- Arraste a mídia e solte com a tecla **⌥** apertada.
+
+Perto do começo ou do fim de uma cena, ela entra na emenda, sem cortar nada. Todas as trilhas andam juntas, com vozes, títulos e legendas.
+
+Um som que passa pelo ponto, como uma música de fundo, é dividido em dois, com silêncio durante a parte inserida. O app avisa quando isso acontece. ⌘Z desfaz.
 
 ### Passagem entre dois clipes
 
@@ -62,7 +78,7 @@ Errou? **⌘Z** desfaz e **⇧⌘Z** refaz.
 
 ![Painel de ajustes de uma foto](telas/painel.jpg)
 
-- **Início e Duração:** em segundos.
+- **Início e Duração:** em segundos. O valor vale só para o clipe selecionado.
 - **Lugar na tela:** tela cheia, ou **Pequeno num canto**, por cima do resto. Mude o lugar arrastando na tela do vídeo.
 - **Foto na tela:** inteira, ou preenchendo a tela.
 - **Movimento:** aproxima, afasta ou desliza a foto devagar. Em **Do meu jeito**, você marca o quadro do começo e o do fim.
@@ -169,7 +185,7 @@ Em **Linha do tempo → Revisar tradução…**, o português fica à esquerda e
 
 Escolha **De um PowerPoint** ou use **⇧⌘N**. Cada slide visível vira uma imagem e as notas viram o texto da narração. O arquivo original não muda.
 
-As animações e os vídeos do PowerPoint não são importados. O Estúdio tem a sua própria animação, explicada adiante.
+As animações e os vídeos do PowerPoint não são importados. O Video Editor Studio tem a sua própria animação, explicada adiante.
 
 ### 2. Revisar os textos no Roteiro
 
@@ -180,7 +196,10 @@ Abra com **⌘R**.
 - Leia e corrija cada texto. Uma linha nova faz uma pausa maior.
 - **Escrever com IA:** o modelo olha os slides sem texto e escreve um rascunho. Confira nomes, números e fatos.
 - **Expressão:** põe no texto uma pausa, uma risada ou uma surpresa. A legenda não mostra essas marcas.
-- **Voz**, **Narrar em** e **Qualidade:** quem fala, em que língua e quantas tomadas por frase.
+- **Voz**, ao lado de cada texto: quem fala naquela cena. Assim um vídeo pode ter duas vozes, como o professor e uma personagem.
+- **Voz de todas**, no alto: troca a voz do vídeo inteiro. Se houver mais de uma, o app pergunta antes.
+- **Narrar em** e **Qualidade:** a língua e quantas tomadas por frase.
+- **Marcar todos** e **Desmarcar todos**, embaixo: escolhem quais cenas serão gravadas agora.
 
 ### 3. Gerar a voz
 
@@ -211,6 +230,31 @@ Use **Arquivo → Atualizar slides da apresentação…** O app compara os slide
 
 **Arquivo → Criar versão em outra língua…** faz uma cópia do projeto e traduz os textos. Revise no Roteiro e gere a voz. O projeto original não muda.
 
+### Trocar a voz de um vídeo feito no Video Editor Studio
+
+Abra o projeto e o Roteiro (**⌘R**). Mude a **Voz** de uma cena, ou **Voz de todas**, e clique em **Gerar áudio e legendas**. As cenas em foto se ajustam à nova fala. Nas cenas em vídeo, confira o final: a fala nova pode ficar mais longa ou mais curta.
+
+### Trocar a voz de um vídeo pronto
+
+Serve para qualquer vídeo que já tenha fala, mesmo feito em outro programa. O app escreve o que é dito, você muda o texto e outra voz grava tudo de novo.
+
+1. Na tela de início, clique em **Trocar a voz** e escolha o vídeo. Com o vídeo já no projeto, use **Linha do tempo → Trocar a voz do vídeo…**
+![Janela Trocar a voz do vídeo](telas/trocar.jpg)
+
+2. Escolha a **língua falada**, a **voz nova** e a trilha onde está a fala. Clique em **Escrever a fala**.
+3. O **Roteiro** abre com a fala dividida em trechos, cada um no seu tempo. **Ouvir o original** toca o vídeo naquele ponto.
+4. Corrija e mude os textos. Para tirar uma fala, apague o texto dela. Se duas pessoas falam, escolha a **Voz** de cada trecho.
+5. Clique em **Gerar áudio e legendas**. A voz nova entra no lugar da antiga, com as legendas.
+
+O que convém saber:
+
+- **Corte o vídeo antes.** Os trechos ficam presos ao tempo, e um corte depois tira a fala do lugar.
+- **A música some junto.** Se ela está gravada com a fala, o app não separa as duas. Ponha outra música numa trilha de áudio.
+- **Texto mais longo que o original:** o app acelera a voz um pouco, até 1,2 vez. Se ainda não couber, o Roteiro avisa para encurtar o texto.
+- **Pessoa falando na tela:** a boca não acompanha a voz nova.
+- **Outra língua:** troque a voz primeiro e depois use **Arquivo → Criar versão em outra língua…**
+- **Para voltar atrás:** ⌘Z desfaz. O arquivo original do vídeo nunca muda.
+
 ### Narrar uma foto num projeto comum
 
 Clique na foto e depois em **Escrever narração…**, no painel da direita.
@@ -221,17 +265,29 @@ No menu **Arquivo**:
 
 | Opção | Para quê |
 |---|---|
-| **Exportar Original 1080p…** | Vídeos curtos, com a melhor qualidade |
-| **Exportar Aula 1080p (YouTube)…** | Aulas longas: arquivo cerca de cinco vezes menor |
-| **Exportar Celular 720p…** | Mandar por mensagem |
+| **Exportar Original 1080p (YouTube, filmes)…** | Filmes e animações, com a melhor qualidade |
+| **Exportar Aula 1080p (YouTube, tela e slides)…** | Aulas longas: arquivo cerca de cinco vezes menor |
+| **Exportar Celular 720p…** | Mandar por mensagem, como no WhatsApp |
+
+No **Celular 720p**, a miniatura cobre os três primeiros quadros (um décimo de segundo). Assim a prévia no WhatsApp não fica branca. A duração e as legendas não mudam.
 
 Com o vídeo saem as legendas de cada língua, em dois formatos: **SRT** (YouTube) e **VTT** (páginas da internet).
 
 Por padrão, a legenda **não** é desenhada na imagem. Para desenhá-la, escolha a língua em **No vídeo**, no painel das legendas. Para o YouTube, deixe em **Nenhuma (só arquivos)**.
 
+### Miniatura
+
+Cada exportação grava também a miniatura, ao lado do vídeo: `nome-miniatura.jpg`, em 1280×720. Ela mostra os títulos da tela, mas não as legendas.
+
+O app escolhe um quadro do começo do vídeo. Para escolher outro, leve o cursor até ele e use **Arquivo → Usar o quadro do cursor como miniatura**. A escolha fica no projeto. **Miniatura automática** desfaz a escolha.
+
+Se já houver uma miniatura com o mesmo nome, a antiga vai para o Lixo.
+
+Para guardar qualquer quadro como imagem, em 1920×1080, use **Arquivo → Salvar o quadro do cursor como imagem…**
+
 ## Publicar no YouTube
 
-O Estúdio não publica nada; ele entrega os arquivos. O caminho que funcionou no teste da aula:
+O Video Editor Studio não publica nada; ele entrega os arquivos. O caminho que funcionou no teste da aula:
 
 1. Suba o vídeo como **privado**.
 2. Diga ao YouTube que a língua falada é o português.
@@ -255,6 +311,7 @@ Se usou a voz clonada, marque no YouTube a opção de conteúdo alterado ou gera
 | Tecla | O que faz |
 |---|---|
 | Espaço | Toca e pausa |
+| F | Assiste em tela cheia, e volta |
 | ← → | Um quadro; com ⇧, um segundo |
 | Home e End | Começo e fim |
 | ⌘B | Divide o clipe no cursor |
@@ -293,18 +350,24 @@ Se usou a voz clonada, marque no YouTube a opção de conteúdo alterado ou gera
 
 O Mac precisa ter chip Apple (M1 ou mais novo) e macOS 15 ou mais novo. São precisos cerca de 14 GB livres.
 
-1. Leve o arquivo `Estudio.zip` por AirDrop e abra-o com dois cliques.
-2. Arraste o **Estudio** para **Aplicativos** e tente abrir. O macOS bloqueia.
+1. Leve o arquivo `Video-Editor-Studio.zip` por AirDrop e abra-o com dois cliques. Aparece a pasta **Video Editor Studio**, com o app e este manual em PDF.
+2. Arraste o **Video Editor Studio** para **Aplicativos** e tente abrir. O macOS bloqueia.
 3. Em **Ajustes do Sistema → Privacidade e Segurança**, clique em **Abrir Mesmo Assim**.
 4. Na tela de início, clique em **Preparar este Mac…** e depois em **Instalar o que falta**.
 
 ![Janela Preparar este Mac, com as três partes](telas/preparar.jpg)
+
+**Já tinha o Video Editor Studio?** Feche-o, arraste o novo para **Aplicativos** e escolha **Substituir**. Se o Mac bloquear, repita o passo 3.
+
+**Já tinha a versão antiga, chamada Estúdio?** Feche-a, arraste o Video Editor Studio para **Aplicativos** e jogue o **Estudio** antigo no Lixo. Os projetos, as vozes e o que já foi instalado continuam valendo.
 
 Deixe o app aberto e o Mac na tomada até as três linhas mostrarem **Pronto**. Se uma falhar, clique em **Instalar** de novo.
 
 ## Criar uma voz
 
 1. Abra **Ajuda → Vozes…** e escreva o nome da pessoa.
+![Janela Vozes, com o texto a ler e o botão Gravar](telas/vozes.jpg)
+
 2. Clique em **Gravar** e leia o texto da tela em voz normal, num lugar quieto. Também dá para usar uma gravação de 5 a 20 segundos.
 3. Clique em **Terminar** e depois em **Ouvir**. O texto tem de ser exatamente o que foi dito; corrija se precisar.
 4. Marque a autorização e clique em **Guardar a voz**.
@@ -313,7 +376,7 @@ A voz passa a aparecer na lista de vozes da narração. Para ela falar outra lí
 
 > Só clone a voz de quem autorizou.
 
-## Programas que o Estúdio usa
+## Programas que o Video Editor Studio usa
 
 Se um deles faltar, só a função correspondente para. Para instalar, use **Ajuda → Preparar este Mac…**
 

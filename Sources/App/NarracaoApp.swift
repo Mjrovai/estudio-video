@@ -70,7 +70,7 @@ extension Estado {
                 for (k, n) in ns.enumerated() {
                     let destino = pastaDasVozes, peso = (n.estimativa + 1) / total, antes = passou
                     try FileManager.default.createDirectory(at: destino, withIntermediateDirectories: true)
-                    let r = try await Narrador.unico.gerar([n], pasta: destino, tomadas: tomadas, trocas: n.lingua == "pt" ? trocas : [:], semente: outra ? .random(in: 1...900_000) : 0) { f, etapa in
+                    let r = try await Narrador.unico.gerar([n], pasta: destino, tomadas: tomadas, trocas: n.lingua == "pt" ? trocas : [:], semente: outra ? .random(in: 1...900_000) : 0, cabe: projeto.cabe(n)) { f, etapa in
                         Task { @MainActor in if self.narrando != nil { self.narrando = (antes + peso * f, ns.count > 1 ? "\(k + 1) de \(ns.count): \(etapa)" : etapa) } }
                     }
                     if Task.isCancelled { throw CancellationError() }
@@ -84,6 +84,7 @@ extension Estado {
                     desfazerDepois = desfazer.count
                     arrastar { avisos += $0.por(f, assinatura: n.assinatura, arquivo: arquivo) }
                     terminarArraste()
+                    if f.ritmo > 1.005 { avisos.append("Algumas falas foram aceleradas um pouco para caber no trecho.") }
                     if f.duvida != nil { avisos.append("Ouça: uma frase pode ter saído diferente do texto.") }
                     if linguaVista == nil, n.comLegenda { linguaVista = projeto.legendas.first { $0.lingua.hasPrefix(n.lingua) }?.lingua }
                     feitas += 1; passou += peso
@@ -121,8 +122,8 @@ struct PainelNarracao: View {
         let voz = Voz.com(n.voz)
         VStack(alignment: .leading, spacing: 8) {
             Text("Narração").font(sozinha ? .headline : .subheadline.bold())
-            Text(n.clipe == nil ? "Começa em \(relogio(e.projeto.comeco(n)))" : "Acompanha esta imagem ou vídeo.").font(.caption).foregroundStyle(.secondary)
-            if let c = n.clipe { Button { e.abrirRoteiro(em: c) } label: { Label("Ver todos no Roteiro…", systemImage: "list.bullet.rectangle") } }
+            Text(n.trecho == true ? "Substitui a fala gravada a partir de \(relogio(e.projeto.comeco(n)))." : n.clipe == nil ? "Começa em \(relogio(e.projeto.comeco(n)))" : "Acompanha esta imagem ou vídeo.").font(.caption).foregroundStyle(.secondary)
+            if n.noRoteiro { Button { e.abrirRoteiro(em: n.clipe ?? n.id) } label: { Label("Ver todos no Roteiro…", systemImage: "list.bullet.rectangle") } }
             CampoTexto(ler: { e.projeto.narracoes.first { $0.id == n.id }?.texto ?? "" }, gravar: { v in e.editarNarracao(n.id, texto: true) { $0.texto = v; $0.rascunho = nil; $0.slideMudou = nil } },
                        pedirFoco: e.focarNarracao, focoAoAbrir: n.texto.isEmpty && e.narracaoRecente, chave: "painel")
                 .id(n.id).frame(height: 130)
@@ -131,7 +132,7 @@ struct PainelNarracao: View {
             MenuExpressao(chave: "painel")
             HStack { MarcaRascunho(n: n) }.font(.caption)
             if !n.vazia { Text("cerca de \(max(1, Int(n.estimativa.rounded()))) s de fala. Uma linha nova faz uma pausa maior.").font(.caption).foregroundStyle(.secondary) }
-            Picker("Voz", selection: Binding(get: { n.voz }, set: { v in e.editarNarracao(n.id) { $0.voz = v; if let i = Voz.com(v)?.idiomas, !i.contains($0.lingua) { $0.lingua = i.first ?? "pt" } } })) {
+            Picker("Voz", selection: Binding(get: { n.voz }, set: { v in e.editarNarracao(n.id) { $0.trocarVoz(v) } })) {
                 ForEach(Voz.todas) { Text($0.nome).tag($0.id) }
             }
             Picker("Língua do texto", selection: Binding(get: { n.lingua }, set: { v in e.editarNarracao(n.id) { $0.lingua = v } })) {

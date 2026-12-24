@@ -2,3 +2,4 @@
 build/
 .DS_Store
 manual/Manual.html
+manual/*.pdf

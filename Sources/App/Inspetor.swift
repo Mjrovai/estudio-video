@@ -38,7 +38,7 @@ struct Inspetor: View {
             linha("Início", valor(c.inicio) { v in e.mudar { $0.noClipe(c.id) { $0.inicio = max(0, v) } } })
             linha("Duração", valor(c.duracao) { v in e.mudar { $0.noClipe(c.id) { $0.duracao = max(0.05, v) } } })
             if tipoMidia(c.arquivo) != .imagem { linha("Do arquivo, a partir de", valor(c.de) { v in e.mudar { $0.noClipe(c.id) { $0.de = max(0, v) } } }) }
-        }
+        }.id(c.id)   // outro clipe, outros campos
         if let k = e.narracaoSelecionada { Divider(); PainelNarracao(k: k).id(e.projeto.narracoes[k].id) }
         else if tr.tipo == .video { Divider(); ConviteNarracao() }
         if tr.tipo == .video {
@@ -179,10 +179,12 @@ struct Inspetor: View {
 }
 
 /// Campo numérico em segundos que só aplica ao confirmar (Enter ou sair do campo).
+/// Precisa de um `.id` do item que mostra: assim o que foi digitado e não confirmado vai para o item antigo, nunca para o seguinte.
 struct CampoSegundos: View {
     let valor: Double
     let aplicar: (Double) -> Void
     @StateObject private var texto = Guarda("")
+    @StateObject private var pendente = Guarda<String?>(nil)   // digitado e ainda não aplicado
     @FocusState private var foco: Bool
 
     var body: some View {
@@ -194,10 +196,13 @@ struct CampoSegundos: View {
             .onChange(of: valor) { _, v in if !foco { texto.v = String(format: "%.3f", v) } }
             .onSubmit { confirmar() }
             .onChange(of: foco) { _, f in if !f { confirmar() } }
+            .onChange(of: texto.v) { _, t in if foco { pendente.v = t } }
+            .onDisappear { if pendente.v != nil { let c = confirmar; DispatchQueue.main.async { c() } } }   // clicou noutro item com o cursor ainda aqui
     }
 
     func confirmar() {
-        if let v = Double(texto.v.replacingOccurrences(of: ",", with: ".")), abs(v - valor) > 0.0005 { aplicar(v) }
+        let t = pendente.v; pendente.v = nil
+        if let t, let v = Double(t.replacingOccurrences(of: ",", with: ".")), abs(v - valor) > 0.0005 { aplicar(v) }
         else { texto.v = String(format: "%.3f", valor) }
     }
 }

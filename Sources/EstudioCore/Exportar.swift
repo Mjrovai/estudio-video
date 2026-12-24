@@ -8,9 +8,11 @@ public struct Predefinicao: Sendable {
     public var altura: Int
     public var bitsVideo: Int
     public var bitsAudio: Int
+    /// A miniatura cobre os 3 primeiros quadros: o WhatsApp usa o começo do vídeo como prévia. A duração não muda.
+    public var capa = false
 
     public static let original = Predefinicao(nome: "Original 1080p", largura: 1920, altura: 1080, bitsVideo: 16_000_000, bitsAudio: 192_000)
-    public static let celular = Predefinicao(nome: "Celular 720p", largura: 1280, altura: 720, bitsVideo: 520_000, bitsAudio: 96_000)
+    public static let celular = Predefinicao(nome: "Celular 720p", largura: 1280, altura: 720, bitsVideo: 520_000, bitsAudio: 96_000, capa: true)
     /// Aula gravada (tela, slides, quase sem movimento): 1080p para o YouTube, com um quinto do tamanho do original.
     public static let aula = Predefinicao(nome: "Aula 1080p", largura: 1920, altura: 1080, bitsVideo: 3_000_000, bitsAudio: 160_000)
     public static let todas = [original, aula, celular]
@@ -93,6 +95,12 @@ public enum Exportador {
 
         let camadas = proj.titulos.sorted { $0.inicio < $1.inicio }.compactMap { DesenhoTitulo.Camada($0, largura: pre.largura, altura: pre.altura) }
 
+        var capa: DesenhoTitulo.Camada?
+        if pre.capa, !fv.isEmpty, let i = try? await FotoDoVideo.miniatura(p, pasta: pasta, largura: pre.largura, altura: pre.altura).imagem {
+            var t = Titulo(); t.inicio = 0; t.fim = 2.5 / Double(proj.formato.fps); t.entrada = .corte
+            capa = DesenhoTitulo.Camada(i, como: t)
+        }
+
         for leitor in leitores {
             guard leitor.startReading() else { throw ErroExportacao.falhou("Leitura: \(leitor.error?.localizedDescription ?? "?")") }
         }
@@ -105,7 +113,7 @@ public enum Exportador {
             for (i, (saida, entrada)) in pares.enumerated() {
                 let caixa = Caixa(saida: saida, entrada: entrada)
                 if entrada.mediaType == .audio { caixa.ganho = Float(pow(10, m.reforcoDB / 20)); contador = caixa }
-                if entrada.mediaType == .video { caixa.legendas = queimar; caixa.titulos = camadas; caixa.fps = proj.formato.fps; caixa.quadros = Int((m.duracao * Double(proj.formato.fps)).rounded()) }
+                if entrada.mediaType == .video { caixa.legendas = queimar; caixa.titulos = camadas; caixa.capa = capa; caixa.fps = proj.formato.fps; caixa.quadros = Int((m.duracao * Double(proj.formato.fps)).rounded()) }
                 grupo.addTask {
                     try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
                         let fila = DispatchQueue(label: "exporta.\(i)")
@@ -126,6 +134,7 @@ public enum Exportador {
                                     let t = CMSampleBufferGetPresentationTimeStamp(amostra).seconds
                                     if let l = caixa.legendas.first(where: { $0.0 <= t && t < $0.1 }) { l.2.queimar(em: pb) }
                                 }
+                                if let c = caixa.capa, let pb = CMSampleBufferGetImageBuffer(amostra) { c.queimar(em: pb, t: CMSampleBufferGetPresentationTimeStamp(amostra).seconds) }
                                 let final = caixa.ganho != 1 || caixa.entrada.mediaType == .audio ? (caixa.processar(amostra) ?? amostra) : amostra
                                 if !caixa.entrada.append(final) {
                                     caixa.entrada.markAsFinished(); cont.resume(throwing: ErroExportacao.falhou("Falha ao gravar amostra.")); return
@@ -166,6 +175,7 @@ final class Caixa: @unchecked Sendable {
     var limitadas = 0
     var legendas: [(Double, Double, DesenhoLegenda.Mancha)] = []
     var titulos: [DesenhoTitulo.Camada] = []
+    var capa: DesenhoTitulo.Camada?
     /// Vídeo: taxa e total de quadros a gravar.
     var fps = 0, quadros = 0
     private var k = 0

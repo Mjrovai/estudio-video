@@ -316,6 +316,7 @@ extension Projeto {
             legendas[l].itens.removeAll { $0.fim - $0.inicio < 0.25 }
         }
         marcadores = marcadores.filter { m in !rs.contains { $0.0 < m && m < $0.1 } }.map(novo)
+        if let m = miniatura { miniatura = rs.contains { $0.0 < m && m < $0.1 } ? nil : novo(m) }
         return rs.reduce(0) { $0 + $1.1 - $1.0 }
     }
 

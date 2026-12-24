@@ -1,4 +1,4 @@
-"""Desenha o ícone do Estúdio (linha do tempo com o cursor) e grava Estudio.icns ao lado deste arquivo."""
+"""Desenha o ícone do Video Editor Studio (linha do tempo com o cursor) e grava Estudio.icns ao lado deste arquivo."""
 import subprocess, tempfile
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter

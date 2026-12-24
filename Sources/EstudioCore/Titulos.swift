@@ -155,8 +155,14 @@ public enum DesenhoTitulo {
         let luma: [Int16], alfa: [UInt8]        // luma já multiplicada pela transparência
         let cb: [Int16], cr: [Int16], alfaC: [UInt8]
 
-        public init?(_ t: Titulo, largura W: Int, altura H: Int) {
+        public convenience init?(_ t: Titulo, largura W: Int, altura H: Int) {
             guard let img = imagem(t, largura: W, altura: H) else { return nil }
+            self.init(img, como: t)
+        }
+
+        /// Uma imagem pronta, do tamanho do quadro, com os tempos do título t.
+        init?(_ img: CGImage, como t: Titulo) {
+            let W = img.width, H = img.height
             var px = [UInt8](repeating: 0, count: W * H * 4)
             guard let ctx = CGContext(data: &px, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W * 4,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }

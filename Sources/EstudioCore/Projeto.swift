@@ -15,6 +15,8 @@ public struct Projeto: Codable, Equatable, Sendable {
     public var legendas: [Legendas] = []
     /// Língua das legendas desenhadas no vídeo exportado (nil: nenhuma; os arquivos SRT/VTT saem sempre).
     public var legendaQueimada: String?
+    /// Instante do vídeo que vira a miniatura (nil: o app escolhe).
+    public var miniatura: Double?
 
     /// Textos na tela, desenhados por cima da imagem.
     public var titulos: [Titulo] = []
@@ -32,7 +34,7 @@ public struct Projeto: Codable, Equatable, Sendable {
         self.nome = nome; self.formato = formato; self.trilhas = trilhas; self.midias = midias
     }
 
-    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, titulos, narracoes, gravacoes, lingua, apresentacao, slidesDaAula = "slides_da_aula", legendaQueimada = "legenda_queimada" }
+    enum CodingKeys: String, CodingKey { case versao, nome, formato, trilhas, midias, marcadores, legendas, titulos, narracoes, gravacoes, lingua, apresentacao, slidesDaAula = "slides_da_aula", legendaQueimada = "legenda_queimada", miniatura }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         apresentacao = try c.decodeIfPresent(String.self, forKey: .apresentacao)
@@ -49,6 +51,7 @@ public struct Projeto: Codable, Equatable, Sendable {
         gravacoes = try c.decodeIfPresent([Gravacao].self, forKey: .gravacoes) ?? []
         lingua = try c.decodeIfPresent(String.self, forKey: .lingua)
         legendaQueimada = try c.decodeIfPresent(String.self, forKey: .legendaQueimada)
+        miniatura = try c.decodeIfPresent(Double.self, forKey: .miniatura)
     }
 
     /// Todas as mídias do projeto: as da biblioteca e as usadas nos clipes, sem repetir.
@@ -57,6 +60,9 @@ public struct Projeto: Codable, Equatable, Sendable {
         for a in midias + trilhas.flatMap({ $0.clipes.map(\.arquivo) }) where vistos.insert(a).inserted { r.append(a) }
         return r
     }
+
+    /// Registra na biblioteca tudo o que está em uso, na ordem em que aparece: apagar um clipe não tira a mídia de lá.
+    public mutating func guardarMidias() { midias = todasAsMidias }
 
     /// Fim do último clipe ou título (duração do vídeo exportado).
     public var duracao: Double { max(trilhas.flatMap(\.clipes).map(\.fim).max() ?? 0, titulos.map(\.fim).max() ?? 0) }

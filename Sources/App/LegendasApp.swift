@@ -339,7 +339,7 @@ struct PainelLegenda: View {
             GridRow { Text("Início").foregroundStyle(.secondary); CampoSegundos(valor: x.inicio) { v in e.mudarLegenda(x.id) { $0.inicio = max(0, min(v, $0.fim - 0.2)) } } }
             GridRow { Text("Fim").foregroundStyle(.secondary); CampoSegundos(valor: x.fim) { v in e.mudarLegenda(x.id) { $0.fim = max(v, $0.inicio + 0.2) } } }
             GridRow { Text("Duração").foregroundStyle(.secondary); Text(String(format: "%.2f s", x.duracao)).font(.system(.body, design: .monospaced)) }
-        }
+        }.id(x.id)
         HStack {
             Button("Início no cursor") { e.mudarLegenda(x.id) { $0.inicio = min(e.cabeca, $0.fim - 0.2) } }
             Button("Fim no cursor") { e.mudarLegenda(x.id) { $0.fim = max(e.cabeca, $0.inicio + 0.2) } }

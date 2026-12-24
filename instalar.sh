@@ -1,14 +1,15 @@
 #!/bin/bash
-# Compila e instala o Estúdio em /Applications. Não troca o app enquanto ele estiver aberto.
+# Compila e instala o Video Editor Studio em /Applications. Não troca o app enquanto ele estiver aberto.
 set -euo pipefail
 cd "$(dirname "$0")"
-DESTINO=/Applications/Estudio.app
+DESTINO="/Applications/Video Editor Studio.app"
 aberto() { ps -axo comm | grep -q "/Estudio$"; }
-if aberto; then echo "O Estúdio está aberto: salve, feche e rode de novo."; exit 1; fi
+if aberto; then echo "O Video Editor Studio está aberto: salve, feche e rode de novo."; exit 1; fi
 ./empacotar.sh
-if aberto; then echo "O Estúdio foi aberto durante a compilação: feche e rode de novo."; exit 1; fi
+if aberto; then echo "O Video Editor Studio foi aberto durante a compilação: feche e rode de novo."; exit 1; fi
 rm -rf build/anterior; mkdir -p build/anterior
-if [ -d "$DESTINO" ]; then mv "$DESTINO" build/anterior/Estudio.app.guardado; fi   # nome sem .app no fim: o Mac não o lista como app
-mv build/Estudio.app "$DESTINO"
+if [ -d "$DESTINO" ]; then mv "$DESTINO" "build/anterior/app.guardado"; fi   # nome sem .app no fim: o Mac não o lista como app
+if [ -d /Applications/Estudio.app ]; then mv /Applications/Estudio.app build/anterior/nome-antigo.guardado; fi   # até 23/12/2026 o app se chamava Estúdio
+mv "build/Video Editor Studio.app" "$DESTINO"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DESTINO"
 echo "instalado: $DESTINO"

@@ -356,7 +356,7 @@ struct PainelTitulo: View {
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
             GridRow { Text("Início").foregroundStyle(.secondary); CampoSegundos(valor: t.inicio) { v in e.mudarTitulo(t.id) { let d = $0.duracao; $0.inicio = max(0, v); $0.fim = $0.inicio + d } } }
             GridRow { Text("Duração").foregroundStyle(.secondary); CampoSegundos(valor: t.duracao) { v in e.mudarTitulo(t.id) { $0.fim = $0.inicio + max(0.3, v) } } }
-        }
+        }.id(t.id)
         HStack {
             Button("Duplicar") { e.porCopiaTitulo(t, em: t.fim) }
             Button("Apagar", role: .destructive) { e.apagarTitulo() }

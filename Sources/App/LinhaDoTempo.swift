@@ -165,7 +165,7 @@ struct Faixa: View {
     let largura: CGFloat
     @StateObject private var alvo = Guarda<Bool>(false)
     @StateObject private var mouse = Guarda<Double>(0)
-    func soltar(_ urls: [URL], em t: Double, trilha id: String?) { soltarMidias(e, urls, em: t, trilha: id) }
+    func soltar(_ urls: [URL], em t: Double, trilha id: String?) { soltarMidias(e, urls, em: t, trilha: id, inserir: NSEvent.modifierFlags.contains(.option)) }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -214,9 +214,11 @@ struct Faixa: View {
 }
 
 /// Mídias soltas na linha do tempo (da biblioteca ou do Finder): uma depois da outra, a partir de t.
-@MainActor func soltarMidias(_ e: Estado, _ urls: [URL], em t: Double, trilha id: String?) {
+/// Inserir (⌥ apertado ao soltar) empurra o que vem depois; sem isso, entram por cima.
+@MainActor func soltarMidias(_ e: Estado, _ urls: [URL], em t: Double, trilha id: String?, inserir: Bool = false) {
     if let a = urls.first(where: Apresentacao.eh) { e.importarApresentacao(a); return }
     Task {
+        if inserir { await e.inserir(urls.filter { $0.pathExtension.lowercased() != "json" }.map(e.caminho), trilha: id, em: max(0, t), tolerancia: 14 / e.zoom); return }
         var t = max(0, t)
         for u in urls where u.pathExtension.lowercased() != "json" {
             let a = e.caminho(u)
@@ -327,6 +329,9 @@ struct ClipeVista: View {
         .frame(width: w, height: alturaTrilha - 6)
         .clipShape(RoundedRectangle(cornerRadius: 4))
         .contentShape(Rectangle())
+        .pointerStyle(original.v != nil && pegada.v == .mover ? .grabActive : .grabIdle)
+        .overlay(alignment: .leading) { alca(w, .leading) }
+        .overlay(alignment: .trailing) { alca(w, .trailing) }
         .opacity(linhas.v != 0 ? 0.8 : 1)
         .shadow(radius: linhas.v != 0 ? 4 : 0)
         .offset(x: CGFloat(clipe.inicio * e.zoom), y: 3 + CGFloat(linhas.v) * alturaTrilha)
@@ -341,13 +346,21 @@ struct ClipeVista: View {
         .contextMenu { MenuClipe(clipe: clipe, trilha: trilha) }
     }
 
+    /// Largura da ponta que apara o clipe. Num clipe estreito ela diminui, e num muito estreito some: arrastar sempre move.
+    static func ponta(_ w: CGFloat) -> CGFloat { w < 24 ? 0 : min(7, w / 6) }
+    @ViewBuilder func alca(_ w: CGFloat, _ lado: HorizontalEdge) -> some View {
+        let p = Self.ponta(w)
+        if p > 0 { Color.clear.frame(width: p).contentShape(Rectangle()).pointerStyle(.frameResize(position: lado == .leading ? .leading : .trailing)) }
+    }
+
     func arraste(_ w: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 3, coordinateSpace: .named("faixa"))
             .onChanged { g in
                 if original.v == nil {
                     original.v = clipe
                     let local = g.startLocation.x - CGFloat(clipe.inicio * e.zoom)   // onde, no clipe, o toque começou
-                    pegada.v = local < 7 ? .pontaEsquerda : (local > w - 7 ? .pontaDireita : .mover)
+                    let p = Self.ponta(w)
+                    pegada.v = local < p ? .pontaEsquerda : (local > w - p ? .pontaDireita : .mover)
                     e.soltarFoco(); e.trilhaAtiva = trilha.id
                     if pegada.v == .mover { e.focar(clipe.id) } else { e.selecao = clipe.id }
                     juntos.v = e.selecoes.count > 1 ? Dictionary(uniqueKeysWithValues: e.grupo.map { ($0.clipe.id, $0.clipe.inicio) }) : [:]

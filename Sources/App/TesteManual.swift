@@ -98,6 +98,7 @@ import SwiftUI
         case "edicao":
             e.zoom = 40; e.selecao = nil; e.irPara(3); await foto("edicao")
             if let c = e.projeto.trilhas.first?.clipes.dropFirst().first { e.selecao = c.id; e.irPara(c.inicio + 1); await foto("edicao-clipe"); await folha("painel", Inspetor().frame(width: 330, height: 900)) }
+        case "trocar": e.selecao = nil; e.irPara(12); await foto("trocar-fundo"); await folha("trocar", FolhaTrocarVoz()); await folha("vozes", FolhaVozes(), esperar: 3)
         case "filme": await filmar(e, w, d)
         case "roteiro":
             if e.imagensDoRoteiro.isEmpty { e.lerApresentacao(URL(fileURLWithPath: ProcessInfo.processInfo.environment["ESTUDIO_DECK"]!)); await e.tarefaNarracao?.value }
@@ -105,7 +106,7 @@ import SwiftUI
             let ns = Array(e.projeto.narracoes.filter(\.falta).prefix(4)); if ns.count == 4 { e.narrar(ns.map(\.id)); await e.tarefaNarracao?.value; diz(e.mensagem ?? "-") }
             e.animar(e.imagensDoRoteiro.prefix(4).map(\.id)); await e.tarefaNarracao?.value; diz(e.mensagem ?? "-"); e.salvar()
             e.selecao = nil; e.irPara(12); await foto("ppt")
-            e.abrirRoteiro(); let r = e.janelaRoteiro!; r.setContentSize(NSSize(width: 1420, height: 799)); await espera(2.5); await foto("roteiro", r.contentView); r.close()
+            e.abrirRoteiro(); let r = e.janelaRoteiro!; r.setContentSize(NSSize(width: 1420, height: 799)); await espera(2.5); await foto("roteiro", r.contentView); r.setContentSize(NSSize(width: 1280, height: 720)); await foto("roteiro-1280", r.contentView); r.close()
             if e.imagensDoRoteiro.count > 1 { let c = e.imagensDoRoteiro[1]; e.abrirAnimacao(c.id); await espera(2.5); await foto("animacao", e.janelaAnimacao?.contentView) }
         default: break
         }
@@ -132,6 +133,7 @@ import SwiftUI
                 case "divide": e.cortarNoCursor()
                 case "apaga": e.apagarSelecao()
                 case "fusao": e.fusaoComAnterior(1)
+                case "insere": if let m = e.projeto.todasAsMidias.dropFirst(a.k ?? 0).first { await e.inserir([m], trilha: nil, em: a.a ?? 0) }
                 case "desfaz": e.desfazerUltima()
                 case "arrasta":
                     if arrastando == nil { arrastando = clipes()[a.k ?? 0].id; e.comecarArraste() }
