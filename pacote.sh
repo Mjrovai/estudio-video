@@ -5,6 +5,6 @@ cd "$(dirname "$0")"
 UV=$(readlink -f "$(command -v uv)")
 SAI="build/pacote/$(date +%Y%m%d-%H%M%S)"; P="$SAI/Video Editor Studio"; mkdir -p "$P"
 APP="$P/Video Editor Studio.app" UV="$UV" ./empacotar.sh
-cp "manual/Manual do Video Editor Studio.pdf" "$P/"
-ditto -c -k --keepParent "$P" "$SAI/Video-Editor-Studio.zip"
+cp "manual/Manual do Video Editor Studio.pdf" LICENSE TERCEIROS.md "$P/"
+ditto -c -k --norsrc --noextattr --keepParent "$P" "$SAI/Video-Editor-Studio.zip"
 echo "pacote: $SAI/Video-Editor-Studio.zip ($(du -h "$SAI/Video-Editor-Studio.zip" | cut -f1 | tr -d ' '))"

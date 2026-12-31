@@ -1,6 +1,8 @@
 # Video Editor Studio, estúdio de vídeo para Mac — especificação (rascunho 1)
 
-App de uso pessoal do Marcelo Rovai para criar vídeos do zero (roteiro → narração → imagens → som →
+> Notas de projeto, escritas enquanto o app era feito. Parte do que está aqui ainda é só um plano. Para usar o app, veja o [README](README.md) e o [manual](manual/MANUAL.md).
+
+App criado para o Marcelo Rovai para criar vídeos do zero (roteiro → narração → imagens → som →
 legendas → exportação → YouTube) e editá-los numa linha do tempo, com os assistentes de IA que ele
 escolher, locais ou por API. Nome: **Video Editor Studio** (até 23/12/2026, Estúdio).
 

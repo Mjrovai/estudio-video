@@ -5,6 +5,9 @@ cd "$(dirname "$0")"
 DESTINO="/Applications/Video Editor Studio.app"
 aberto() { ps -axo comm | grep -q "/Estudio$"; }
 if aberto; then echo "O Video Editor Studio está aberto: salve, feche e rode de novo."; exit 1; fi
+# o uv vai dentro do app: é ele que instala a voz e as legendas
+if [ -z "${UV:-}" ] && command -v uv >/dev/null; then UV=$(readlink -f "$(command -v uv)"); export UV; fi
+[ -n "${UV:-}" ] || echo "aviso: sem o uv, o app não consegue instalar a voz (https://docs.astral.sh/uv/)"
 ./empacotar.sh
 if aberto; then echo "O Video Editor Studio foi aberto durante a compilação: feche e rode de novo."; exit 1; fi
 rm -rf build/anterior; mkdir -p build/anterior

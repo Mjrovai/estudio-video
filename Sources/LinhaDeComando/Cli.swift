@@ -5,10 +5,10 @@ import ImageIO
 
 // Linha de comando do Video Editor Studio: conferir e exportar um projeto sem abrir o app.
 //   estudio info projeto.json
-//   estudio exporta projeto.json saida.mp4 [--celular]
+//   estudio exporta projeto.json saida.mp4 [--celular] [--capa]
 
 func uso() -> Never {
-    print("Uso:\n  estudio info projeto.json\n  estudio exporta projeto.json saida.mp4 [--celular]\n  estudio quadro projeto.json imagem.jpg [segundos]\n  estudio narra projeto.json [\"IA = iá\"] [--refaz id,id] [--tomadas 3]")
+    print("Uso:\n  estudio info projeto.json\n  estudio exporta projeto.json saida.mp4 [--celular] [--capa]\n  estudio quadro projeto.json imagem.jpg [segundos]\n  estudio narra projeto.json [\"IA = iá\"] [--refaz id,id] [--tomadas 3]")
     exit(2)
 }
 
@@ -41,7 +41,8 @@ final class Contador: @unchecked Sendable { var v = -1 }
             case "exporta":
                 guard args.count >= 3 else { uso() }
                 let saida = URL(fileURLWithPath: args[2]).standardizedFileURL
-                let pre: Predefinicao = args.contains("--celular") ? .celular : args.contains("--aula") ? .aula : .original
+                var pre: Predefinicao = args.contains("--celular") ? .celular : args.contains("--aula") ? .aula : .original
+                if args.contains("--capa") { pre.capa = true }   // a miniatura nos primeiros quadros, também em 1080p
                 let t0 = Date()
                 let ultimo = Contador()
                 let r = try await Exportador.exportar(p, pasta: pasta, para: saida, predefinicao: pre) { f in

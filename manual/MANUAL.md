@@ -350,7 +350,7 @@ Se usou a voz clonada, marque no YouTube a opção de conteúdo alterado ou gera
 
 O Mac precisa ter chip Apple (M1 ou mais novo) e macOS 15 ou mais novo. São precisos cerca de 14 GB livres.
 
-1. Leve o arquivo `Video-Editor-Studio.zip` por AirDrop e abra-o com dois cliques. Aparece a pasta **Video Editor Studio**, com o app e este manual em PDF.
+1. Baixe `Video-Editor-Studio.zip` em [mjrovai.com/video-editor-studio](https://mjrovai.com/video-editor-studio/) e abra-o com dois cliques. Aparece a pasta **Video Editor Studio**, com o app e este manual em PDF.
 2. Arraste o **Video Editor Studio** para **Aplicativos** e tente abrir. O macOS bloqueia.
 3. Em **Ajustes do Sistema → Privacidade e Segurança**, clique em **Abrir Mesmo Assim**.
 4. Na tela de início, clique em **Preparar este Mac…** e depois em **Instalar o que falta**.
@@ -374,7 +374,7 @@ Deixe o app aberto e o Mac na tomada até as três linhas mostrarem **Pronto**. 
 
 A voz passa a aparecer na lista de vozes da narração. Para ela falar outra língua, grave outra amostra com o mesmo nome. A amostra fica só naquele Mac.
 
-> Só clone a voz de quem autorizou.
+> Só clone a voz de quem autorizou. O modelo de voz (OmniVoice) só permite **uso não comercial**.
 
 ## Programas que o Video Editor Studio usa
 
@@ -386,6 +386,10 @@ Se um deles faltar, só a função correspondente para. Para instalar, use **Aju
 | Voz da narração | OmniVoice |
 | Abrir o PowerPoint | LibreOffice |
 | Traduzir, sugerir cortes e escrever textos | Splash ou Ollama |
+
+## Licença
+
+O Video Editor Studio é livre e aberto, sob a licença MIT. O código está em [github.com/Mjrovai/estudio-video](https://github.com/Mjrovai/estudio-video). Os programas da tabela acima têm as suas próprias licenças; a lista está no arquivo `TERCEIROS.md`, que vem com o app.
 
 ## O que ele ainda não faz
 

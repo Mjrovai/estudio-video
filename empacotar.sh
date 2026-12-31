@@ -9,9 +9,12 @@ cp .build/release/Estudio "$APP/Contents/MacOS/Estudio"
 cp .build/release/estudio-cli build/estudio-cli
 cp -R Recursos/apresentacao Recursos/narrador Recursos/preparar "$APP/Contents/Resources/"; rm -rf "$APP/Contents/Resources/narrador/__pycache__"
 cp Recursos/icone/Estudio.icns "$APP/Contents/Resources/"
-python3 manual/gera_html.py; "${PYPDF:-$HOME/.venvs/mjrobot-video/bin/python}" manual/gera_pdf.py
-cp manual/Manual.html "manual/Manual do Video Editor Studio.pdf" "$APP/Contents/Resources/"
-# só no pacote para outro Mac (pacote.sh): o instalador da voz e uma cópia pequena do vídeo de apresentação
+python3 manual/gera_html.py; cp manual/Manual.html LICENSE TERCEIROS.md "$APP/Contents/Resources/"
+# o PDF precisa de um Python com playwright e do Chrome; sem eles, o app sai só com o manual em página
+PYPDF="${PYPDF:-$HOME/.venvs/mjrobot-video/bin/python}"; [ -x "$PYPDF" ] || PYPDF=python3
+rm -f "manual/Manual do Video Editor Studio.pdf"
+if "$PYPDF" manual/gera_pdf.py 2>/dev/null; then cp "manual/Manual do Video Editor Studio.pdf" "$APP/Contents/Resources/"; else echo "aviso: sem o manual em PDF (falta o playwright ou o Chrome)"; fi
+# o instalador da voz (uv) e, se existir, uma cópia pequena do vídeo de apresentação
 if [ -n "${UV:-}" ]; then
   cp "$UV" "$APP/Contents/Resources/preparar/uv"
   V="$HOME/video/projetos/Manual do Video Editor Studio/videos/Manual do Video Editor Studio - celular.mp4"
